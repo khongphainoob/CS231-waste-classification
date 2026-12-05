@@ -1,21 +1,21 @@
-"""Fair Benchmark Comparison between Classical CV (TV1) and Deep Learning (TV2).
+"""Đánh giá đối sánh công bằng giữa Nhánh 1 (Thị giác cổ điển) và Nhánh 2 (Học sâu CNN).
 
-Evaluates both models on identical Test sets:
-  - Standard Test Set (data/standard_split/test)
-  - Vietnam Real-World Test Set (data/vn_real_test)
+Chạy cả 2 mô hình trên cùng 1 tập kiểm thử (Standard Test & VN Real Test),
+tách riêng thời gian phân loại (with_explanation=False) khỏi phần trực quan hóa HOG/Grad-CAM.
 
-Outputs saved to results/:
-  - benchmark_comparison.csv (Accuracy, Macro F1, Latency, FPS, Size MB)
-  - benchmark_per_class.csv  (Per-class Precision, Recall, F1 comparison)
-  - cm_classical_*.png & cm_dl_*.png
-  - case_tv1_wrong_tv2_right.png (Case study visual proof for slides/report)
-  - case_tv1_right_tv2_wrong.png
+Kết quả lưu vào results/:
+  - benchmark_comparison.csv : Accuracy, Macro F1, Latency (ms), FPS, Size (MB)
+  - benchmark_per_class.csv  : Precision / Recall / F1 từng lớp của 2 mô hình
+  - cm_classical_*.png, cm_dl_*.png
+  - case_tv1_wrong_tv2_right_*.png, case_tv1_right_tv2_wrong_*.png
 """
 
 import argparse
 import csv
 import os
 import sys
+from pathlib import Path
+from time import perf_counter
 from typing import Any, Dict, List, Optional, Tuple
 
 import cv2
@@ -29,14 +29,13 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 from src.base_predictor import CLASS_NAMES
 from src.member1_classical.predictor_ml import ClassicalPredictor
-from src.member2_deeplearning.predictor_dl import DeepLearningPredictor
 from src.member2_deeplearning.audit_data import audit_dataset
-from time import perf_counter
+from src.member2_deeplearning.predictor_dl import DeepLearningPredictor
 from src.utils import list_class_images, read_image_rgb, resolve_path
 
 
 def compute_metrics(y_true: List[int], y_pred: List[int], num_classes: int = 6):
-    """Computes accuracy, macro F1, per-class metrics, and confusion matrix."""
+    """Tính Accuracy, Macro F1, chỉ số từng lớp và Confusion Matrix."""
     if not y_true:
         return 0.0, 0.0, [], np.zeros((num_classes, num_classes), dtype=int)
 
@@ -48,8 +47,7 @@ def compute_metrics(y_true: List[int], y_pred: List[int], num_classes: int = 6):
     total = np.sum(cm)
     accuracy = float(np.trace(cm) / total) if total > 0 else 0.0
 
-    per_class = []
-    f1_list = []
+    per_class, f1_list = [], []
     for c in range(num_classes):
         tp = int(cm[c, c])
         fp = int(np.sum(cm[:, c]) - tp)
@@ -71,7 +69,7 @@ def compute_metrics(y_true: List[int], y_pred: List[int], num_classes: int = 6):
 
 
 def plot_confusion_matrix(cm: np.ndarray, title: str, save_path: str) -> None:
-    """Saves confusion matrix heatmap."""
+    """Vẽ và lưu ma trận nhầm lẫn."""
     plt.figure(figsize=(7, 6))
     plt.imshow(cm, interpolation="nearest", cmap=plt.cm.Blues)
     plt.title(title, fontsize=12, fontweight="bold")
@@ -97,15 +95,27 @@ def plot_confusion_matrix(cm: np.ndarray, title: str, save_path: str) -> None:
     print(f"[+] Saved confusion matrix: {save_path}")
 
 
+def _predict_fast(predictor, rgb_224: np.ndarray) -> Dict[str, Any]:
+    """Gọi predict(with_explanation=False) thống nhất; giữ nhánh fallback cho mock SimpleNamespace."""
+    if hasattr(predictor, "predict"):
+        return predictor.predict(rgb_224, with_explanation=False)
+
+    start = perf_counter()
+    features = predictor.extractor.extract(rgb_224)
+    probs = predictor.pipeline.predict_proba(features.reshape(1, -1))[0]
+    labels = predictor.pipeline.classes_
+    return {
+        "class_id": int(labels[np.argmax(probs)]),
+        "confidence": float(np.max(probs)),
+        "latency_ms": (perf_counter() - start) * 1000.0,
+    }
+
+
 def evaluate_model(
     predictor, dataset: List[Tuple[str, int]], model_label: str
 ) -> Dict[str, Any]:
-    """Runs inference and computes metrics on a list of (image_path, label)."""
-    y_true: List[int] = []
-    y_pred: List[int] = []
-    confs: List[float] = []
-    latencies: List[float] = []
-    valid_paths: List[str] = []
+    """Đánh giá 1 mô hình trên danh sách ảnh (img_path, label)."""
+    y_true, y_pred, confs, latencies, valid_paths = [], [], [], [], []
 
     print(f"\n[*] Evaluating '{model_label}' on {len(dataset)} samples...")
     for img_path, gt in dataset:
@@ -113,16 +123,7 @@ def evaluate_model(
         if rgb is None:
             continue
         rgb_224 = cv2.resize(rgb, (224, 224), interpolation=cv2.INTER_AREA)
-        if isinstance(predictor, DeepLearningPredictor):
-            result = predictor.predict(rgb_224, with_explanation=False)
-        else:
-            start = perf_counter()
-            features = predictor.extractor.extract(rgb_224)
-            probs = predictor.pipeline.predict_proba(features.reshape(1, -1))[0]
-            labels = predictor.pipeline.classes_
-            result = {"class_id": int(labels[np.argmax(probs)]),
-                      "confidence": float(np.max(probs)),
-                      "latency_ms": (perf_counter() - start) * 1000}
+        result = _predict_fast(predictor, rgb_224)
 
         valid_paths.append(img_path)
         y_true.append(gt)
@@ -163,14 +164,12 @@ def save_disagreement_cases(
     pick_ml_wrong_dl_right: bool = True,
     max_cases: int = 4,
 ) -> None:
-    """Renders [Original | TV1 HOG | TV2 Grad-CAM] grid for disagreement cases."""
-    indices = []
-    for i, (yt, p1, p2) in enumerate(zip(res_ml["y_true"], res_ml["y_pred"], res_dl["y_pred"])):
-        if pick_ml_wrong_dl_right and (p1 != yt and p2 == yt):
-            indices.append(i)
-        elif not pick_ml_wrong_dl_right and (p1 == yt and p2 != yt):
-            indices.append(i)
-
+    """Vẽ lưới [Ảnh gốc | TV1 HOG+SVM | TV2 CNN+GradCAM] cho các ca 2 mô hình dự đoán lệch nhau."""
+    indices = [
+        i for i, (yt, p1, p2) in enumerate(zip(res_ml["y_true"], res_ml["y_pred"], res_dl["y_pred"]))
+        if (pick_ml_wrong_dl_right and p1 != yt and p2 == yt)
+        or (not pick_ml_wrong_dl_right and p1 == yt and p2 != yt)
+    ]
     if not indices:
         return
 
@@ -185,21 +184,21 @@ def save_disagreement_cases(
     for row_idx, idx in enumerate(picked):
         rgb = read_image_rgb(res_ml["paths"][idx])
         rgb_224 = cv2.resize(rgb, (224, 224), interpolation=cv2.INTER_AREA)
-        out1 = p_ml.predict(rgb_224)
-        out2 = p_dl.predict(rgb_224)
+        out1 = p_ml.predict(rgb_224, with_explanation=True)
+        out2 = p_dl.predict(rgb_224, with_explanation=True)
         gt_name = CLASS_NAMES[res_ml["y_true"][idx]]
 
         axes[row_idx, 0].imshow(rgb_224)
         axes[row_idx, 0].set_title(f"Ảnh gốc | Nhãn thật: {gt_name}", fontsize=10)
         axes[row_idx, 1].imshow(out1["visual_explanation"])
         axes[row_idx, 1].set_title(
-            f"TV1 (HOG+SVM): {out1['class_name']} ({out1['confidence']*100:.1f}%)",
+            f"TV1 (SVM): {out1['class_name']} ({out1['confidence'] * 100:.1f}%)",
             fontsize=10,
             color="red" if out1["class_name"] != gt_name else "green",
         )
         axes[row_idx, 2].imshow(out2["visual_explanation"])
         axes[row_idx, 2].set_title(
-            f"TV2 (CNN+GradCAM): {out2['class_name']} ({out2['confidence']*100:.1f}%)",
+            f"TV2 (CNN): {out2['class_name']} ({out2['confidence'] * 100:.1f}%)",
             fontsize=10,
             color="red" if out2["class_name"] != gt_name else "green",
         )
@@ -216,6 +215,54 @@ def _file_size_mb(path: str) -> float:
     return round(os.path.getsize(path) / (1024 * 1024), 1) if os.path.exists(path) else 0.0
 
 
+def _warmup_predictors(p_ml: Optional[ClassicalPredictor], p_dl: DeepLearningPredictor, sample_path: str) -> None:
+    """Chạy nháp 3 lần trước khi bấm giờ để tránh cộng chi phí khởi tạo lần đầu vào latency."""
+    warmup = cv2.resize(read_image_rgb(sample_path), (224, 224))
+    for _ in range(3):
+        p_dl.predict(warmup, with_explanation=False)
+        if p_ml is not None:
+            p_ml.predict(warmup, with_explanation=False)
+
+
+def _save_reports(
+    summary_rows: List[Dict[str, Any]],
+    per_class_rows: List[Dict[str, Any]],
+    out_abs: str,
+) -> None:
+    """Lưu file CSV tổng hợp, CSV từng lớp và in bảng so sánh ra terminal."""
+    csv_path = os.path.join(out_abs, "benchmark_comparison.csv")
+    fieldnames = [
+        "Evaluation Dataset", "Samples", "Model",
+        "Accuracy (%)", "Macro F1 (%)", "Latency (ms)", "Throughput (FPS)", "Size (MB)",
+    ]
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(summary_rows)
+
+    if per_class_rows:
+        pc_path = os.path.join(out_abs, "benchmark_per_class.csv")
+        with open(pc_path, "w", newline="", encoding="utf-8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(per_class_rows[0].keys()))
+            writer.writeheader()
+            writer.writerows(per_class_rows)
+        print(f"[+] Saved per-class report: {pc_path}")
+
+    print("\n" + "=" * 86)
+    print("SUMMARY BENCHMARK REPORT:")
+    print("=" * 86)
+    header = f"{'Dataset':<26} | {'Model':<28} | {'Acc(%)':<6} | {'F1(%)':<6} | {'Lat(ms)':<7} | {'FPS':<5} | {'MB':<5}"
+    print(header)
+    print("-" * len(header))
+    for r in summary_rows:
+        print(
+            f"{r['Evaluation Dataset']:<26} | {r['Model']:<28} | "
+            f"{r['Accuracy (%)']:<6.1f} | {r['Macro F1 (%)']:<6.1f} | "
+            f"{r['Latency (ms)']:<7.1f} | {r['Throughput (FPS)']:<5.1f} | {r['Size (MB)']:<5.1f}"
+        )
+    print(f"\n[+] Saved summary CSV to: {csv_path}")
+
+
 def run_full_benchmark(
     test_dir: str = "data/standard_split/test",
     vn_test_dir: str = "data/vn_real_test",
@@ -225,11 +272,10 @@ def run_full_benchmark(
     dl_only: bool = False,
     allow_synthetic: bool = False,
     dl_device: str = "cpu",
-):
-    """Executes full comparative benchmark between Member 1 and Member 2."""
+) -> None:
+    """Thực thi đối sánh đầy đủ trên Standard Test và VN Real Test."""
     out_abs = resolve_path(output_dir)
     os.makedirs(out_abs, exist_ok=True)
-
     svm_abs = resolve_path(svm_weights)
     dl_abs = resolve_path(dl_weights)
 
@@ -237,142 +283,85 @@ def run_full_benchmark(
     print("CS231 BENCHMARK: CLASSICAL ML vs DEEP LEARNING COMPARISON")
     print("=" * 70)
 
-    from pathlib import Path
     split_root = Path(resolve_path(test_dir)).parent
     if (split_root / "train").is_dir() and (split_root / "val").is_dir():
         audit_dataset(split_root, allow_synthetic=allow_synthetic)
+
     p_ml: Optional[ClassicalPredictor] = None if dl_only else ClassicalPredictor(svm_abs)
-    if p_ml is None:
-        print(f"[!] Classical weights not found at {svm_abs}. Skipping TV1.")
-    p_dl = DeepLearningPredictor(weight_path=dl_abs, fallback_mode=False,
-                                 device=None if dl_device == "auto" else dl_device)
+    p_dl = DeepLearningPredictor(
+        weight_path=dl_abs,
+        fallback_mode=False,
+        device=None if dl_device == "auto" else dl_device,
+    )
 
-    ml_size_mb = _file_size_mb(svm_abs)
-    dl_size_mb = _file_size_mb(dl_abs)
+    try:
+        ml_size_mb, dl_size_mb = _file_size_mb(svm_abs), _file_size_mb(dl_abs)
+        datasets = [("Standard Test Set", test_dir), ("Vietnam Real-World Test Set", vn_test_dir)]
+        summary_rows, per_class_rows = [], []
 
-    datasets = [
-        ("Standard Test Set", test_dir),
-        ("Vietnam Real-World Test Set", vn_test_dir),
-    ]
+        for set_name, set_path in datasets:
+            data = list_class_images(set_path, CLASS_NAMES)
+            if not data:
+                print(f"[!] Warning: No images found in '{set_path}' ({set_name}). Skipping.")
+                continue
+            if not allow_synthetic and any(Path(p).name.startswith(("synth_", "vn_")) for p, _ in data):
+                raise ValueError("Synthetic/debug images require --allow_synthetic")
 
-    summary_rows: List[Dict[str, Any]] = []
-    per_class_rows: List[Dict[str, Any]] = []
+            _warmup_predictors(p_ml, p_dl, data[0][0])
+            slug = set_name.lower().replace(" ", "_")
+            print(f"\n>>> BENCHMARKING ON: {set_name.upper()} ({len(data)} items)")
 
-    for set_name, set_path in datasets:
-        data = list_class_images(set_path, CLASS_NAMES)
-        if not data:
-            print(f"[!] Warning: No images found in '{set_path}' ({set_name}). Skipping.")
-            continue
-
-        if not allow_synthetic and any(Path(path).name.startswith(("synth_", "vn_")) for path, _ in data):
-            raise ValueError("Synthetic/debug images require --allow_synthetic")
-        warmup = cv2.resize(read_image_rgb(data[0][0]), (224, 224))
-        for _ in range(3):
-            p_dl.predict(warmup, with_explanation=False)
+            res_ml = None
             if p_ml is not None:
-                p_ml.pipeline.predict_proba(p_ml.extractor.extract(warmup).reshape(1, -1))
-
-        slug = set_name.lower().replace(" ", "_")
-        print(f"\n>>> BENCHMARKING ON: {set_name.upper()} ({len(data)} items)")
-
-        res_ml = None
-        if p_ml is not None:
-            res_ml = evaluate_model(p_ml, data, "Member 1 (HSV+LBP+HOG+SVM)")
-            plot_confusion_matrix(
-                res_ml["cm"],
-                f"Confusion Matrix: Classical ML ({set_name})",
-                os.path.join(out_abs, f"cm_classical_{slug}.png"),
-            )
-            summary_rows.append({
-                "Evaluation Dataset": set_name,
-                "Samples": len(res_ml["y_true"]),
-                "Model": "Member 1 (HSV+LBP+HOG+SVM)",
-                "Accuracy (%)": res_ml["accuracy"],
-                "Macro F1 (%)": res_ml["macro_f1"],
-                "Latency (ms)": res_ml["avg_latency_ms"],
-                "Throughput (FPS)": res_ml["fps"],
-                "Size (MB)": ml_size_mb,
-            })
-
-        res_dl = evaluate_model(p_dl, data, f"Member 2 ({p_dl.model_name} + Grad-CAM)")
-        plot_confusion_matrix(
-            res_dl["cm"],
-            f"Confusion Matrix: Deep Learning ({set_name})",
-            os.path.join(out_abs, f"cm_dl_{slug}.png"),
-        )
-        summary_rows.append({
-            "Evaluation Dataset": set_name,
-            "Samples": len(res_dl["y_true"]),
-            "Model": f"Member 2 ({p_dl.model_name} + Grad-CAM)",
-            "Accuracy (%)": res_dl["accuracy"],
-            "Macro F1 (%)": res_dl["macro_f1"],
-            "Latency (ms)": res_dl["avg_latency_ms"],
-            "Throughput (FPS)": res_dl["fps"],
-            "Size (MB)": dl_size_mb,
-        })
-
-        if res_ml is not None:
-            for c_ml, c_dl in zip(res_ml["per_class"], res_dl["per_class"]):
-                per_class_rows.append({
-                    "Dataset": set_name,
-                    "Class": c_ml["class_name"],
-                    "Support": c_ml["support"],
-                    "TV1 Precision (%)": c_ml["precision"],
-                    "TV1 Recall (%)": c_ml["recall"],
-                    "TV1 F1 (%)": c_ml["f1"],
-                    "TV2 Precision (%)": c_dl["precision"],
-                    "TV2 Recall (%)": c_dl["recall"],
-                    "TV2 F1 (%)": c_dl["f1"],
+                res_ml = evaluate_model(p_ml, data, "Member 1 (HSV+LBP+HOG+SVM)")
+                plot_confusion_matrix(
+                    res_ml["cm"], f"Confusion Matrix: Classical ML ({set_name})",
+                    os.path.join(out_abs, f"cm_classical_{slug}.png"),
+                )
+                summary_rows.append({
+                    "Evaluation Dataset": set_name, "Samples": len(res_ml["y_true"]),
+                    "Model": "Member 1 (HSV+LBP+HOG+SVM)", "Accuracy (%)": res_ml["accuracy"],
+                    "Macro F1 (%)": res_ml["macro_f1"], "Latency (ms)": res_ml["avg_latency_ms"],
+                    "Throughput (FPS)": res_ml["fps"], "Size (MB)": ml_size_mb,
                 })
 
-            save_disagreement_cases(
-                p_ml, p_dl, res_ml, res_dl,
-                os.path.join(out_abs, f"case_tv1_wrong_tv2_right_{slug}.png"),
-                f"{set_name}: TV1 sai nhưng TV2 đúng",
-                pick_ml_wrong_dl_right=True,
+            res_dl = evaluate_model(p_dl, data, f"Member 2 ({p_dl.model_name} + Grad-CAM)")
+            plot_confusion_matrix(
+                res_dl["cm"], f"Confusion Matrix: Deep Learning ({set_name})",
+                os.path.join(out_abs, f"cm_dl_{slug}.png"),
             )
-            save_disagreement_cases(
-                p_ml, p_dl, res_ml, res_dl,
-                os.path.join(out_abs, f"case_tv1_right_tv2_wrong_{slug}.png"),
-                f"{set_name}: TV1 đúng nhưng TV2 sai",
-                pick_ml_wrong_dl_right=False,
-            )
+            summary_rows.append({
+                "Evaluation Dataset": set_name, "Samples": len(res_dl["y_true"]),
+                "Model": f"Member 2 ({p_dl.model_name} + Grad-CAM)", "Accuracy (%)": res_dl["accuracy"],
+                "Macro F1 (%)": res_dl["macro_f1"], "Latency (ms)": res_dl["avg_latency_ms"],
+                "Throughput (FPS)": res_dl["fps"], "Size (MB)": dl_size_mb,
+            })
 
-    if summary_rows:
-        csv_path = os.path.join(out_abs, "benchmark_comparison.csv")
-        fieldnames = [
-            "Evaluation Dataset", "Samples", "Model",
-            "Accuracy (%)", "Macro F1 (%)", "Latency (ms)", "Throughput (FPS)", "Size (MB)",
-        ]
-        with open(csv_path, "w", newline="", encoding="utf-8") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
-            writer.writeheader()
-            writer.writerows(summary_rows)
+            if res_ml is not None:
+                for c_ml, c_dl in zip(res_ml["per_class"], res_dl["per_class"]):
+                    per_class_rows.append({
+                        "Dataset": set_name, "Class": c_ml["class_name"], "Support": c_ml["support"],
+                        "TV1 Precision (%)": c_ml["precision"], "TV1 Recall (%)": c_ml["recall"],
+                        "TV1 F1 (%)": c_ml["f1"], "TV2 Precision (%)": c_dl["precision"],
+                        "TV2 Recall (%)": c_dl["recall"], "TV2 F1 (%)": c_dl["f1"],
+                    })
+                save_disagreement_cases(
+                    p_ml, p_dl, res_ml, res_dl,
+                    os.path.join(out_abs, f"case_tv1_wrong_tv2_right_{slug}.png"),
+                    f"{set_name}: TV1 sai nhưng TV2 đúng", pick_ml_wrong_dl_right=True,
+                )
+                save_disagreement_cases(
+                    p_ml, p_dl, res_ml, res_dl,
+                    os.path.join(out_abs, f"case_tv1_right_tv2_wrong_{slug}.png"),
+                    f"{set_name}: TV1 đúng nhưng TV2 sai", pick_ml_wrong_dl_right=False,
+                )
 
-        if per_class_rows:
-            pc_path = os.path.join(out_abs, "benchmark_per_class.csv")
-            with open(pc_path, "w", newline="", encoding="utf-8") as f:
-                writer = csv.DictWriter(f, fieldnames=list(per_class_rows[0].keys()))
-                writer.writeheader()
-                writer.writerows(per_class_rows)
-            print(f"[+] Saved per-class report: {pc_path}")
-
-        print("\n" + "=" * 86)
-        print("SUMMARY BENCHMARK REPORT:")
-        print("=" * 86)
-        header = f"{'Dataset':<26} | {'Model':<28} | {'Acc(%)':<6} | {'F1(%)':<6} | {'Lat(ms)':<7} | {'FPS':<5} | {'MB':<5}"
-        print(header)
-        print("-" * len(header))
-        for r in summary_rows:
-            print(
-                f"{r['Evaluation Dataset']:<26} | {r['Model']:<28} | "
-                f"{r['Accuracy (%)']:<6.1f} | {r['Macro F1 (%)']:<6.1f} | "
-                f"{r['Latency (ms)']:<7.1f} | {r['Throughput (FPS)']:<5.1f} | {r['Size (MB)']:<5.1f}"
-            )
-        print(f"\n[+] Saved summary CSV to: {csv_path}")
-    else:
-        print("[!] No evaluation images found.")
-    p_dl.close()
+        if summary_rows:
+            _save_reports(summary_rows, per_class_rows, out_abs)
+        else:
+            print("[!] No evaluation images found.")
+    finally:
+        p_dl.close()
 
 
 if __name__ == "__main__":
@@ -387,7 +376,13 @@ if __name__ == "__main__":
     parser.add_argument("--dl_device", choices=("cpu", "cuda", "auto"), default="cpu")
     args = parser.parse_args()
 
-    run_full_benchmark(test_dir=args.test_dir, vn_test_dir=args.vn_dir, output_dir=args.out,
-                       svm_weights=args.ml_weights, dl_weights=args.dl_weights,
-                       dl_only=args.dl_only, allow_synthetic=args.allow_synthetic,
-                       dl_device=args.dl_device)
+    run_full_benchmark(
+        test_dir=args.test_dir,
+        vn_test_dir=args.vn_dir,
+        output_dir=args.out,
+        svm_weights=args.ml_weights,
+        dl_weights=args.dl_weights,
+        dl_only=args.dl_only,
+        allow_synthetic=args.allow_synthetic,
+        dl_device=args.dl_device,
+    )

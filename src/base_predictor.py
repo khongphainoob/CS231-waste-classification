@@ -35,11 +35,12 @@ class BasePredictor(ABC):
         self.class_names = class_names if class_names is not None else CLASS_NAMES
 
     @abstractmethod
-    def predict(self, image_rgb_224: np.ndarray) -> Dict[str, Any]:
+    def predict(self, image_rgb_224: np.ndarray, with_explanation: bool = True) -> Dict[str, Any]:
         """Predicts waste category for an input RGB image of size (224, 224, 3).
 
         Args:
             image_rgb_224: np.ndarray of shape (224, 224, 3), dtype uint8 or float32.
+            with_explanation: If False, skips visual explanation overlay for faster benchmarking.
 
         Returns:
             dict containing:
@@ -48,7 +49,8 @@ class BasePredictor(ABC):
                 - confidence: float in [0.0, 1.0]
                 - probabilities: list of 6 floats summing to 1.0
                 - latency_ms: float (inference latency in milliseconds)
-                - visual_explanation: np.ndarray shape (224, 224, 3), uint8 (HOG/LBP or Grad-CAM)
+                - explanation_latency_ms: float (optional visualization overhead in ms)
+                - visual_explanation: np.ndarray shape (224, 224, 3), uint8 (HOG or Grad-CAM)
                 - action_bin: str (recyclable or organic bin recommendation)
         """
         pass

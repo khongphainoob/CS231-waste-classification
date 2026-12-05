@@ -17,6 +17,7 @@ from sklearn.metrics import accuracy_score, f1_score
 from src.base_predictor import CLASS_NAMES
 from src.member2_deeplearning.dataset_aug import EXTENSIONS
 from src.member2_deeplearning.predictor_dl import DeepLearningPredictor
+from src.utils import read_image_bgr
 
 
 DATA = ROOT / "data" / "standard_split" / "test"
@@ -48,7 +49,7 @@ def main() -> None:
                 model.predict(np.zeros((224, 224, 3), dtype=np.uint8), with_explanation=False)
             truth, predictions, latencies = [], [], []
             for path, label in samples:
-                bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
+                bgr = read_image_bgr(str(path))
                 if bgr is None:
                     raise ValueError(f"Cannot decode {path}")
                 rgb = cv2.cvtColor(cv2.resize(bgr, (224, 224), interpolation=cv2.INTER_AREA), cv2.COLOR_BGR2RGB)
