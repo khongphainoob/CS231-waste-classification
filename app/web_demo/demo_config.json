@@ -1,0 +1,10 @@
+{
+  "_note": "Ngưỡng tau chọn trên validation, giữ 95% ảnh hợp lệ (scripts/evaluate_open_set.py). Đổi checkpoint thì chạy lại script để lấy ngưỡng mới.",
+  "cnn_weights": "weights/mobilenetv4_30ep_local.pth",
+  "svm_weights": "weights/classical_svm_pipeline.pkl",
+  "default_tau": 0.6,
+  "thresholds": {
+    "mobilenetv4_30ep_local.pth": 0.5371,
+    "classical_svm_pipeline.pkl": 0.3045
+  }
+}

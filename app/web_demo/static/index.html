@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Phân loại rác tại nguồn</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%232563eb'/><path d='M10 12h12l-1.2 12.5a2 2 0 0 1-2 1.5h-5.6a2 2 0 0 1-2-1.5zM8.5 9.5h15M13.5 9.5V7.8h5v1.7' stroke='white' stroke-width='2' fill='none' stroke-linecap='round'/></svg>">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg viewBox="0 0 32 32"><path d="M10 12h12l-1.2 12.5a2 2 0 0 1-2 1.5h-5.6a2 2 0 0 1-2-1.5zM8.5 9.5h15M13.5 9.5V7.8h5v1.7" /></svg>
+      </div>
+      <div>
+        <h1>Phân loại rác tại nguồn</h1>
+        <p>CS231 · Đặc trưng thủ công (SVM) và mạng tích chập sâu (CNN)</p>
+      </div>
+    </div>
+    <div class="pills" id="pills"><span class="pill muted">Đang kết nối…</span></div>
+  </header>
+
+  <main class="layout">
+    <!-- ===================== CỘT TRÁI: NGUỒN ẢNH ===================== -->
+    <section class="card input-card">
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="camera" role="tab"><span class="key">1</span>Camera trực tiếp</button>
+        <button class="tab" data-tab="upload" role="tab"><span class="key">2</span>Tải ảnh lên</button>
+        <button class="tab" data-tab="gallery" role="tab"><span class="key">3</span>Thư viện ảnh</button>
+      </nav>
+
+      <!-- Camera -->
+      <div class="pane active" id="pane-camera">
+        <div class="stage" id="stage">
+          <video id="video" playsinline muted></video>
+          <img id="frozen" class="frozen" alt="">
+          <div class="guide" id="guide"><i></i><i></i><i></i><i></i></div>
+          <div class="live-chip hidden" id="liveChip"><span class="dot"></span><b id="liveLabel">—</b><span id="liveConf"></span></div>
+          <div class="fps hidden" id="fps">— FPS</div>
+          <div class="stage-empty" id="camEmpty">
+            <svg viewBox="0 0 24 24"><path d="M4 7h3l2-2h6l2 2h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>
+            <p>Bật camera rồi đưa một món rác vào khung vuông.</p>
+            <button class="btn primary" id="btnStart">Bật camera</button>
+          </div>
+        </div>
+        <div class="controls">
+          <select id="camSelect" class="select hidden" title="Chọn camera"></select>
+          <label class="switch" title="Chạy thêm SVM trên từng khung hình (chậm hơn)">
+            <input type="checkbox" id="compareLive"><span></span>So sánh SVM khi chạy trực tiếp
+          </label>
+          <div class="spacer"></div>
+          <button class="btn ghost hidden" id="btnResume">Tiếp tục camera <kbd>Esc</kbd></button>
+          <button class="btn ghost hidden" id="btnSave">Lưu vào thư mục demo</button>
+          <button class="btn primary" id="btnCapture" disabled>Chụp &amp; phân tích <kbd>Space</kbd></button>
+        </div>
+      </div>
+
+      <!-- Upload -->
+      <div class="pane" id="pane-upload">
+        <label class="drop" id="drop">
+          <input type="file" id="fileInput" accept="image/*" hidden>
+          <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+          <b>Kéo thả ảnh vào đây</b>
+          <span>hoặc bấm để chọn file · dán ảnh bằng <kbd>Ctrl</kbd>+<kbd>V</kbd></span>
+        </label>
+        <div class="upload-preview hidden" id="uploadPreview">
+          <img id="uploadImg" alt="Ảnh đã chọn">
+          <button class="btn ghost" id="btnPickAnother">Chọn ảnh khác</button>
+        </div>
+      </div>
+
+      <!-- Gallery -->
+      <div class="pane" id="pane-gallery">
+        <div class="gallery-bar">
+          <div class="segmented" id="gallerySeg">
+            <button class="seg active" data-src="demo">Ảnh demo <span id="demoCount"></span></button>
+            <button class="seg" data-src="test">Tập test</button>
+            <button class="seg" data-src="outside">Ngoài phạm vi</button>
+          </div>
+          <button class="btn ghost small" id="btnRefresh" title="Tải lại danh sách ảnh">Làm mới</button>
+        </div>
+        <p class="hint" id="galleryHint"></p>
+        <div class="grid" id="grid"></div>
+      </div>
+    </section>
+
+    <!-- ===================== CỘT PHẢI: KẾT QUẢ ===================== -->
+    <section class="result-col">
+      <div class="card verdict idle" id="verdict">
+        <div class="verdict-icon" id="verdictIcon"></div>
+        <div class="verdict-text">
+          <span class="eyebrow" id="verdictEyebrow">Kết quả</span>
+          <h2 id="verdictTitle">Chưa có ảnh</h2>
+          <p id="verdictSub">Bật camera, tải ảnh lên hoặc chọn một ảnh trong thư viện.</p>
+        </div>
+      </div>
+
+      <div class="card visuals hidden" id="visuals">
+        <figure><div class="vis-box"><img id="visInput" alt=""></div><figcaption>Ảnh đầu vào</figcaption></figure>
+        <figure id="figCam"><div class="vis-box"><img id="visCam" alt=""></div><figcaption>Grad-CAM · vùng CNN chú ý</figcaption></figure>
+        <figure id="figHog"><div class="vis-box"><img id="visHog" alt=""></div><figcaption>HOG · đường nét SVM dùng</figcaption></figure>
+      </div>
+
+      <div class="models" id="models"></div>
+      <p class="foot" id="foot"></p>
+    </section>
+  </main>
+
+  <div class="busy hidden" id="busy"><div class="spinner"></div><span>Đang phân tích…</span></div>
+  <div class="toast" id="toast"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
