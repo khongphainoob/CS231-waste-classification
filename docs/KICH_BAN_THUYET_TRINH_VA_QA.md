@@ -359,7 +359,7 @@ Các điểm dưới đây là chỗ slide nói một đằng mà code trên nh�
 
 **R2. `configs/config.yaml`.** ✅ Đã sửa cho khớp slide 21: `learning_rate: 0.0002`, `epochs: 30`, `early_stopping_patience: 8`, `label_smoothing: 0.05`, batch 32, weight decay 10⁻⁴.
 
-**R3. Tên thành viên và ngày trên trang bìa.** `\author{Thành viên 1, Thành viên 2}` và `\date{Ngày 24 tháng 11 năm 2026}` chưa sửa.
+**R3. Tên thành viên và ngày trên trang bìa.** ✅ Đã điền `Huy Hoàng, Thành Huy` và `Ngày 05 tháng 12 năm 2026`. Đổi lại ngày nếu lịch báo cáo khác.
 
 **R4. Hai lần chia dữ liệu.** Đã có câu trả lời D1. Cả hai người phải trả lời được giống nhau.
 

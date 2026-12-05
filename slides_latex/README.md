@@ -36,8 +36,7 @@ Sau khi sửa `main.tex` hoặc thêm ảnh, nén lại `main.tex` cùng thư m�
 
 ## 2. Việc cần làm trước khi báo cáo
 
-- Điền tên hai thành viên ở dòng `\author{...}` (đang là `Thành viên 1, Thành viên 2`).
-- Kiểm tra ngày báo cáo ở dòng `\date{...}`.
+- Trang bìa đã điền tên (Huy Hoàng, Thành Huy) và ngày 05/12/2026. Nếu ngày báo cáo khác, sửa dòng `\date{...}`.
 
 ---
 
