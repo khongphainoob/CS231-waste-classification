@@ -42,3 +42,14 @@ runs/
 *.csv
 *.png
 
+
+# Bo anh khong phai rac dung cho scripts/evaluate_open_set.py (co anh LFW va anh tien tu slide mau)
+data/ood_eval/
+
+# Tai lieu tham khao ca nhan, khong dua len repo public
+CV (4).pdf
+# Anh minh hoa cho slide Beamer (can de bien dich tren Overleaf)
+!slides_latex/images/*.png
+
+# Ban sao tam do Windows Explorer tao ra (dat sau dong ! de khong bi mo lai)
+* - Copy.*
