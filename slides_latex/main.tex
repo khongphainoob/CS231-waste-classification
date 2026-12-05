@@ -1,558 +1,1194 @@
-\documentclass[aspectratio=169, 10pt]{beamer}
-
 % ==============================================================================
-% CS231 - NHẬP MÔN THỊ GIÁC MÁY TÍNH (UIT - VNUHCM)
-% SLIDE BÁO CÁO ĐỒ ÁN: ĐỐI SÁNH THỊ GIÁC CỔ ĐIỂN (HAND-CRAFTED) VÀ HỌC SÂU (CNN)
+% CS231 - NHẬP MÔN THỊ GIÁC MÁY TÍNH (UIT - VNU-HCM)
+% BÁO CÁO ĐỒ ÁN: PHÂN LOẠI RÁC THẢI RẮN SINH HOẠT ĐƠN LẺ TẠI NGUỒN
+%
+% Format theo slide mẫu "CV (4).pdf":
+%   - Beamer 16:9, cỡ chữ gốc 11pt, theme Madrid (màu mặc định)
+%   - Phông DejaVu Sans Condensed, biên dịch bằng XeLaTeX
+%   - Footer 3 ô: môn học | tên phần | số trang
+%
+% BIÊN DỊCH: chọn compiler XeLaTeX (Overleaf: Menu -> Compiler -> XeLaTeX).
 % ==============================================================================
+\documentclass[aspectratio=169,11pt]{beamer}
 
-% Tương thích bộ gõ tiếng Việt cho cả XeLaTeX, LuaLaTeX và pdfLaTeX
+% --- PHÔNG CHỮ ----------------------------------------------------------------
 \usepackage{iftex}
-\ifXeTeX
-  \usepackage{fontspec}
-  \setmainfont{Times New Roman}
-\else\ifLuaTeX
-  \usepackage{fontspec}
-  \setmainfont{Times New Roman}
-\else
+\ifPDFTeX
+  % pdfLaTeX không có DejaVu Sans Condensed tiếng Việt -> báo lỗi rõ ràng,
+  % rồi tạm dùng phông mặc định để vẫn xem được nội dung.
+  \GenericError{}{Sai compiler: slide nay can XeLaTeX de dung dung phong DejaVu Sans Condensed}%
+    {Overleaf: Menu > Settings > Compiler > XeLaTeX, roi Recompile.}{}
+  \usepackage[T5]{fontenc}
   \usepackage[utf8]{inputenc}
-  \usepackage[vietnamese]{babel}
-\fi\fi
+\else
+  \usepackage{fontspec}
+  \setsansfont{DejaVu Sans Condensed}
+\fi
 
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{tabularx}
 \usepackage{amsmath, amssymb}
 \usepackage{tikz}
-\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, fit, backgrounds}
-\usepackage{tcolorbox}
-\usepackage{xcolor}
+\usetikzlibrary{arrows.meta, positioning, calc, matrix, decorations.pathreplacing}
 
-% --- CẤU HÌNH THEME & BẢNG MÀU CHUẨN UIT ---
+% Tiếng Việt là từ đơn âm tiết: không ngắt từ bằng dấu gạch nối
+\hyphenpenalty=10000
+\exhyphenpenalty=10000
+
+% --- THEME --------------------------------------------------------------------
 \usetheme{Madrid}
-\usecolortheme{whale}
+\setbeamertemplate{navigation symbols}{}
+\setbeamersize{text margin left=1em, text margin right=1em}
+\setbeamerfont{title}{size=\Large}
+\setbeamerfont{subtitle}{size=\small}
+\setbeamerfont{block title}{size=\large}
 
-% Màu thương hiệu UIT & Màu Phân loại Rác
-\definecolor{UITBlue}{HTML}{004B87}       % Xanh dương UIT chính
-\definecolor{UITDark}{HTML}{00284D}       % Xanh navy đậm
-\definecolor{GreenRecycle}{HTML}{2E7D32}  % Xanh lá rác hữu cơ
-\definecolor{BlueRecycle}{HTML}{1565C0}   % Xanh dương rác tái chế
-\definecolor{AccentRed}{HTML}{C62828}     % Đỏ cảnh báo/lỗi
-\definecolor{LightGray}{HTML}{F4F6F9}     % Xám nền dịu mắt
+\definecolor{mainblue}{rgb}{0.2,0.2,0.7}   % màu structure mặc định của Beamer
 
-\setbeamercolor{palette primary}{bg=UITBlue, fg=white}
-\setbeamercolor{palette secondary}{bg=UITDark, fg=white}
-\setbeamercolor{palette tertiary}{bg=UITBlue!85, fg=white}
-\setbeamercolor{structure}{fg=UITBlue}
-\setbeamercolor{title}{bg=UITBlue, fg=white}
-\setbeamercolor{frametitle}{bg=UITBlue, fg=white}
-\setbeamercolor{block title}{bg=UITBlue, fg=white}
-\setbeamercolor{block body}{bg=LightGray, fg=black}
-
-\setbeamertemplate{navigation symbols}{} % Ẩn thanh điều hướng mặc định
-\setbeamertemplate{headline}{}
-
-% Định dạng Footer sạch đẹp
-\setbeamertemplate{footline}{
+% Footer: môn học | tên phần hiện tại | số trang
+\setbeamertemplate{footline}{%
   \leavevmode%
   \hbox{%
-    \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.5ex,dp=1ex,left,leftskip=2ex]{palette secondary}%
-      CS231 - Thị giác máy tính (UIT)
+    \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.25ex,dp=1ex,center]{author in head/foot}%
+      \usebeamerfont{author in head/foot}CS231 (Computer Vision)%
     \end{beamercolorbox}%
-    \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.5ex,dp=1ex,center]{palette secondary}%
-      Phân loại rác sinh hoạt đơn lẻ
+    \begin{beamercolorbox}[wd=.34\paperwidth,ht=2.25ex,dp=1ex,center]{title in head/foot}%
+      \usebeamerfont{title in head/foot}\insertsection%
     \end{beamercolorbox}%
-    \begin{beamercolorbox}[wd=.333333\paperwidth,ht=2.5ex,dp=1ex,right,rightskip=2ex]{palette secondary}%
-      Trang \insertframenumber{} / \inserttotalframenumber
-    \end{beamercolorbox}%
-  }%
+    \begin{beamercolorbox}[wd=.33\paperwidth,ht=2.25ex,dp=1ex,right]{date in head/foot}%
+      \usebeamerfont{date in head/foot}\insertframenumber{} / \inserttotalframenumber\hspace*{2ex}%
+    \end{beamercolorbox}}%
   \vskip0pt%
 }
 
-% ==============================================================================
-% THÔNG TIN BÀI BÁO CÁO
-% ==============================================================================
-\title[\textbf{CS231 - Đồ án Cuối kỳ}]{\textbf{PHÂN LOẠI RÁC THẢI RẮN SINH HOẠT ĐƠN LẺ TẠI NGUỒN}}
-\subtitle{Nghiên cứu Đối sánh: Trích xuất Đặc trưng Thủ công (ML) vs Mạng Tích chập Sâu (CNN)}
-
-\author[Nhóm 2 Thành viên]{
-  \textbf{Thành viên 1:} Nguyễn Văn A - MSSV: 2252xxxx \\
-  \textbf{Thành viên 2:} Trần Thị B - MSSV: 2252yyyy
+% Slide chuyển phần tự động trước mỗi \section
+\AtBeginSection[]{%
+  \begin{frame}
+    \vskip0pt plus 1fill
+    {\centering\LARGE\bfseries\usebeamercolor[fg]{structure}\insertsectionhead\par}
+    \vskip0pt plus 1.4fill
+  \end{frame}%
 }
-\institute[UIT - VNUHCM]{
-  Khoa Khoa học Máy tính -- Trường Đại học Công nghệ Thông tin, ĐHQG-HCM \\
-  \textbf{Giảng viên hướng dẫn:} PGS. TS. / ThS. [Tên Giảng Viên]
-}
-\date{Tháng 12 / 2026}
 
-% ==============================================================================
-% NỘI DUNG SLIDES
-% ==============================================================================
+% --- LỆNH DÙNG CHUNG ----------------------------------------------------------
+% Tiêu đề nhỏ trong slide + đường kẻ
+\newcommand{\heading}[1]{{\large\bfseries\usebeamercolor[fg]{structure}#1\par}\vspace{0.35em}\hrule\vspace{0.9em}}
+% Dòng tham khảo cỡ nhỏ cuối slide và liên kết màu xanh
+\newcommand{\refline}[1]{\par\vspace{0.5em}{\footnotesize #1\par}}
+\newcommand{\rlink}[2]{\href{#1}{{\usebeamercolor[fg]{structure}#2}}}
+% Tên lớp / tên hàm
+\newcommand{\cls}[1]{\texttt{#1}}
+% Ảnh minh họa một lớp rác: {file}{chú thích}
+\newcommand{\sample}[2]{%
+  \begin{minipage}[t]{0.3\textwidth}\centering
+    \parbox[c][2.45cm][c]{\linewidth}{\centering
+      \includegraphics[width=3.27cm,height=2.45cm,keepaspectratio]{images/#1}}\\[3pt]
+    {\scriptsize #2}
+  \end{minipage}}
+
+% Ô ảnh vuông trong hàng 5–6 ảnh (phân tích lỗi, Grad-CAM): {file}{chú thích}
+\newcommand{\tile}[2]{%
+  \begin{minipage}[t]{0.185\textwidth}\centering
+    \includegraphics[width=\linewidth]{images/#1}\\[2pt]
+    {\footnotesize\bfseries #2}
+  \end{minipage}}
+
+% Bảng: cột chữ tự xuống dòng, dãn dòng thoáng như slide mẫu
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\renewcommand{\arraystretch}{1.25}
+
+% Sơ đồ khối
+\tikzset{
+  fbox/.style={rectangle, rounded corners=2pt, draw=mainblue, fill=white, align=center,
+               minimum height=0.95cm, inner xsep=5pt, inner ysep=4pt, font=\small},
+  obox/.style={fbox, fill=mainblue!10},
+  arr/.style={-{Stealth[length=2.2mm]}, semithick, draw=mainblue},
+}
+
+% --- THÔNG TIN TRANG BÌA ------------------------------------------------------
+\title{Phân loại rác thải rắn sinh hoạt đơn lẻ tại nguồn}
+\subtitle{Đối sánh đặc trưng thủ công (HSV, LBP, HOG) và mạng tích chập sâu (CNN)}
+\author{Thành viên 1, Thành viên 2}   % <-- ĐIỀN TÊN HAI THÀNH VIÊN
+\institute{%
+  Khoa Khoa học Máy tính \\
+  Trường Đại học Công nghệ thông tin (UIT) \\
+  Đại học quốc gia Thành phố Hồ Chí Minh (VNU-HCM)}
+\date{Ngày 24 tháng 11 năm 2026}      % <-- NGÀY BÁO CÁO
+
 \begin{document}
 
-% ------------------------------------------------------------------------------
-% SLIDE 1: TRANG TIÊU ĐỀ
-% ------------------------------------------------------------------------------
-\begin{frame}[plain]
+% ==============================================================================
+% TRANG BÌA + MỤC LỤC
+% ==============================================================================
+\begin{frame}
   \titlepage
 \end{frame}
 
-% ------------------------------------------------------------------------------
-% SLIDE 2: ĐẶT VẤN ĐỀ & ĐẶC TẢ INPUT / OUTPUT
-% ------------------------------------------------------------------------------
-\begin{frame}{1. Đặt Vấn Đề \& Đặc Tả Bài Toán (Input - Output)}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=UITBlue, title=\textbf{Input (Đầu vào)}]
-      \begin{itemize}
-        \item \textbf{Offline (Dataset):} File ảnh tĩnh `.jpg`/`.png`.
-        \item \textbf{Real-time (Webcam):} Luồng $640 \times 480$ @ 30 FPS $\rightarrow$ Crop ROI tâm $300 \times 300$.
-        \item \textbf{Chuẩn hóa chung:} $I \in \mathbb{R}^{224 \times 224 \times 3}$.
-      \end{itemize}
-      \vspace{0.2cm}
-      \textbf{Giới hạn phạm vi (Scope):}
-      \begin{itemize}
-        \item \alert{\textbf{Single-item (Đơn vật thể):}} 1 vật thể rác chính chiếm $\ge 30\%$ diện tích ROI.
-        \item Nền bàn học / phông che phơi sáng ổn định.
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
+\begin{frame}{Nội dung báo cáo}
+  \tableofcontents
+\end{frame}
 
-  \begin{column}{0.48\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=GreenRecycle, title=\textbf{Output (Đầu ra)}]
-      \begin{enumerate}
-        \item \textbf{Nhãn chất liệu ($y \in \{0..5\}$):}
-        \texttt{cardboard}, \texttt{glass}, \texttt{metal}, \texttt{paper}, \texttt{plastic}, \texttt{biological}.
-        \item \textbf{Độ tự tin:} $p \in [0.0, 1.0]$ \& phân phối 6 lớp.
-        \item \textbf{Chỉ dẫn phân loại tại nguồn (Việt Nam):}
-        \begin{itemize}
-          \item 5 lớp tái chế $\rightarrow$ \textcolor{BlueRecycle}{\textbf{Thùng Tái Chế (Trắng/Xanh)}}
-          \item \texttt{biological} $\rightarrow$ \textcolor{GreenRecycle}{\textbf{Thùng Hữu Cơ (Xanh Lá)}}
-        \end{itemize}
-        \item \textbf{Khả năng giải thích (XAI):} Biên cạnh HOG (Nhánh 1) vs Bản đồ nhiệt Grad-CAM (Nhánh 2).
-      \end{enumerate}
-    \end{tcolorbox}
+% ==============================================================================
+% PHẦN 1
+% ==============================================================================
+\section{Lý do, cơ sở thực hiện đề tài}
+
+\begin{frame}{Lý do chọn đề tài}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.46\textwidth}
+    \heading{Nhu cầu thực tế}
+    Rác sinh hoạt phải được phân loại tại nguồn thành rác tái chế và rác hữu cơ, nhưng người bỏ rác dễ bỏ nhầm thùng.
+
+    \vspace{0.6em}
+    Cần một hệ thống gợi ý chất liệu và thùng rác tương ứng ngay tại điểm bỏ rác.
+  \end{column}
+  \begin{column}{0.46\textwidth}
+    \heading{Cơ sở lựa chọn}
+    Các loại rác khác nhau về \textbf{màu sắc}, \textbf{kết cấu bề mặt} và \textbf{hình dạng}, đều là dấu hiệu quan sát được từ ảnh.
+
+    \vspace{0.6em}
+    Bài toán phù hợp để đối sánh \textbf{đặc trưng thủ công} (HSV, LBP, HOG) với \textbf{CNN}.
   \end{column}
 \end{columns}
 \end{frame}
 
-% ------------------------------------------------------------------------------
-% SLIDE 3: KIẾN TRÚC TỔNG QUAN 2 NHÁNH ĐỐI SÁNH
-% ------------------------------------------------------------------------------
-\begin{frame}{2. Kiến Trúc Đối Sánh Hai Nhánh (System Architecture)}
+% ==============================================================================
+% PHẦN 2
+% ==============================================================================
+\section{Phát biểu và minh họa bài toán}
+
+\begin{frame}{Phát biểu bài toán}
+\setlength{\abovedisplayskip}{4pt}\setlength{\belowdisplayskip}{4pt}
+\textbf{Đầu vào (Input):}
+\begin{itemize}
+  \item Tập dữ liệu gồm $N$ mẫu đã gán nhãn: $\mathcal{D} = \{(x_i, y_i)\}_{i=1}^{N}$.
+  \item Tập nhãn chất liệu rác:
+    \[\mathcal{L} = \{\cls{cardboard},\ \cls{glass},\ \cls{metal},\ \cls{paper},\ \cls{plastic},\ \cls{biological}\}.\]
+  \item Mỗi mẫu:
+    \begin{itemize}
+      \item $x_i \in \mathbb{R}^{H \times W \times 3}$: ảnh RGB chứa một vật thể rác chính.
+      \item $y_i \in \mathcal{L}$: nhãn chất liệu của ảnh $x_i$.
+    \end{itemize}
+\end{itemize}
+\textbf{Đầu ra (Output):}
+\[f : \mathbb{R}^{H \times W \times 3} \rightarrow \mathcal{L} \times [0, 1], \qquad f(x) = (\hat{y},\, p).\]
+$\hat{y}$ là nhãn dự đoán, $p$ là độ tin cậy. Thùng rác suy ra từ nhãn:
+\cls{biological} $\rightarrow$ \textbf{thùng hữu cơ}, năm nhãn còn lại $\rightarrow$ \textbf{thùng tái chế}.
+\end{frame}
+
+\begin{frame}{Phạm vi và giả định}
+\begin{block}{Phạm vi nghiên cứu}
+  \begin{itemize}
+    \item Sáu loại rác sinh hoạt phổ biến: \cls{cardboard}, \cls{glass}, \cls{metal}, \cls{paper}, \cls{plastic} và \cls{biological}.
+    \item Phân loại \textbf{một vật thể rác đơn lẻ} trong mỗi ảnh hoặc vùng cắt (ROI).
+  \end{itemize}
+\end{block}
+
+\vspace{0.6em}
+\begin{block}{Giả định đầu vào}
+  \begin{itemize}
+    \item Ảnh hợp lệ chứa đúng một vật thể chính, chiếm từ 30\% diện tích vùng ROI, chụp trong ánh sáng phòng ổn định.
+    \item Không xử lý ảnh có nhiều vật thể chồng lấn.
+  \end{itemize}
+\end{block}
+\end{frame}
+
+\begin{frame}{Minh họa bài toán}
 \centering
-\begin{tikzpicture}[
-  scale=0.80, every node/.style={transform shape},
-  box/.style={rectangle, rounded corners, draw=UITBlue, fill=white, thick, align=center, minimum height=0.95cm, font=\small},
-  m1box/.style={rectangle, rounded corners, draw=UITBlue, fill=UITBlue!10, thick, align=center, minimum height=0.95cm, font=\small},
-  m2box/.style={rectangle, rounded corners, draw=GreenRecycle, fill=GreenRecycle!10, thick, align=center, minimum height=0.95cm, font=\small},
-  arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=UITDark}
-]
-  % Input Node
-  \node[box, fill=orange!15, draw=orange!80!black, minimum width=2.5cm] (input) at (0, 0) {
-    \textbf{Đầu vào $I$}\\ROI $224 \times 224 \times 3$
-  };
+\sample{sample_cardboard.jpg}{(a) \cls{cardboard} — bìa cứng}\hfill
+\sample{sample_glass.jpg}{(b) \cls{glass} — thủy tinh}\hfill
+\sample{sample_metal.jpg}{(c) \cls{metal} — kim loại}
 
-  % Branch 1 (Thành viên 1)
-  \node[m1box, minimum width=3.1cm] (feat) at (4.1, 1.45) {
-    \textbf{Trích xuất Đặc trưng}\\HSV (512) + LBP + HOG
-  };
-  \node[m1box, minimum width=2.5cm] (pca) at (7.8, 1.45) {
-    \textbf{PCA Nén}\\$2.302 \rightarrow 693$ chiều
-  };
-  \node[m1box, minimum width=2.2cm, fill=UITBlue!25] (svm) at (10.9, 1.45) {
-    \textbf{SVM (RBF)}\\XGBoost
-  };
+\vspace{0.5em}
+\sample{sample_paper.jpg}{(d) \cls{paper} — giấy}\hfill
+\sample{sample_plastic.jpg}{(e) \cls{plastic} — nhựa}\hfill
+\sample{sample_biological.jpg}{(f) \cls{biological} — hữu cơ}
+\end{frame}
 
-  % Branch 2 (Thành viên 2)
-  \node[m2box, minimum width=3.1cm] (aug) at (4.1, -1.45) {
-    \textbf{Data Augmentation}\\ColorJitter + Flip + Norm
-  };
-  \node[m2box, minimum width=2.5cm] (cnn) at (7.8, -1.45) {
-    \textbf{CNN Backbone}\\MobileNet / ResNet
-  };
-  \node[m2box, minimum width=2.2cm, fill=GreenRecycle!25] (cam) at (10.9, -1.45) {
-    \textbf{Softmax +}\\\textbf{Grad-CAM}
-  };
+% ==============================================================================
+% PHẦN 3
+% ==============================================================================
+\section{Phương pháp giải quyết}
 
-  % Output Node
-  \node[box, fill=purple!10, draw=purple!80!black, minimum width=2.4cm] (output) at (14.1, 0) {
-    \textbf{ĐỐI SÁNH}\\Acc, F1, Latency\\Dashboard/Webcam
-  };
+\begin{frame}{Tổng quan phương pháp}
+\centering
+\begin{tikzpicture}[fbox/.append style={inner xsep=4pt}]
+  \node[fbox] (inp) {Ảnh\\đầu vào};
+  \node[fbox, right=4.5mm of inp] (res) {Resize\\\textbf{224 $\times$ 224}};
 
-  % Connections
-  \draw[arrow] (input) |- (feat);
-  \draw[arrow] (feat) -- (pca);
-  \draw[arrow] (pca) -- (svm);
-  \draw[arrow] (svm) -| (output);
+  \node[fbox, anchor=west] (hc) at ($(res.east)+(8mm,11mm)$) {Trích đặc trưng\\HSV, LBP, HOG};
+  \node[fbox, right=6mm of hc] (ml) {PCA 95\%\\\textbf{SVM / XGBoost}};
+  \node[fbox, anchor=west] (dl) at ($(res.east)+(8mm,-11mm)$)
+       {\textbf{CNN}: học đặc trưng và phân loại\\LightWasteCNN, MobileNetV4, ResNet};
 
-  \draw[arrow] (input) |- (aug);
-  \draw[arrow] (aug) -- (cnn);
-  \draw[arrow] (cnn) -- (cam);
-  \draw[arrow] (cam) -| (output);
+  \node[obox, anchor=west] (out) at ($(res.east -| dl.east)+(7mm,0)$) {\textbf{Chất liệu}\\\textbf{và thùng rác}};
 
-  % Branch Labels
-  \node[above=0.1cm of pca, text=UITBlue, font=\bfseries\footnotesize] {NHÁNH 1 (TV1): HAND-CRAFTED + MACHINE LEARNING};
-  \node[below=0.1cm of cnn, text=GreenRecycle, font=\bfseries\footnotesize] {NHÁNH 2 (TV2): CONVOLUTIONAL NEURAL NETWORK + XAI};
+  \draw[arr] (inp) -- (res);
+  \draw[arr] (res.east) -- ++(4mm,0) |- (hc.west);
+  \draw[arr] (res.east) -- ++(4mm,0) |- (dl.west);
+  \draw[arr] (hc) -- (ml);
+  \draw[arr] (ml.east) -| (out.north);
+  \draw[arr] (dl.east) -| (out.south);
 \end{tikzpicture}
+
+\vspace{1.2em}
+\begin{itemize}
+  \item \textbf{Nhánh trên:} con người thiết kế đặc trưng, mô hình học máy chỉ học cách phân lớp.
+  \item \textbf{Nhánh dưới:} CNN tự học đặc trưng từ pixel; Grad-CAM cho biết vùng ảnh mô hình dựa vào.
+\end{itemize}
 \end{frame}
 
-% ------------------------------------------------------------------------------
-% SLIDE 4: DỮ LIỆU & BỘ CHIA CỐ ĐỊNH (SEED = 42)
-% ------------------------------------------------------------------------------
-\begin{frame}{3. Quy Hoạch Dữ Liệu \& Khảo Sát Rác Thực Tế Việt Nam}
-\begin{columns}[T]
-  \begin{column}{0.54\textwidth}
-    \textbf{1. Tập Dữ liệu Chuẩn (Kaggle Garbage 12 Classes):}
-    \begin{itemize}
-      \item Gộp 12 nhãn gốc thành 6 lớp mục tiêu.
-      \item Cân bằng chuẩn: \textbf{800 ảnh / lớp} $\rightarrow$ Tổng \textbf{4.800 ảnh}.
-      \item Chia cố định (\texttt{seed = 42}) để đảm bảo công bằng:
-    \end{itemize}
-    \vspace{0.1cm}
-    \small
-    \begin{tabular}{lccc}
-      \toprule
-      \textbf{Tập phân chia} & \textbf{Tỷ lệ} & \textbf{Ảnh / Lớp} & \textbf{Tổng số} \\
-      \midrule
-      Train Set & 70\% & 560 & \textbf{3.360} \\
-      Validation Set & 15\% & 120 & \textbf{720} \\
-      Standard Test Set & 15\% & 120 (metal: 89) & \textbf{689} \\
-      \bottomrule
-    \end{tabular}
-  \end{column}
+\begin{frame}{Histogram HSV — Ý tưởng}
+\textbf{Histogram màu}
+\begin{itemize}
+  \item Chia dải màu thành các bin, đếm số pixel rơi vào từng bin.
+\end{itemize}
 
-  \begin{column}{0.44\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=AccentRed, title=\textbf{2. Tập Rác Việt Nam (\texttt{vn\_real\_test})}]
-      \begin{itemize}
-        \item \textbf{120 ảnh (20 ảnh / lớp)} do nhóm tự chụp.
-        \item \textbf{Mẫu thực tế:} Vỏ lon Sting, lon bia Sài Gòn, chai Aquafina, hộp xôi xốp, hộp carton Shopee.
-        \item \textbf{Mục đích học thuật:} Đánh giá khả năng tổng quát hóa khi gặp \alert{\textbf{Domain Shift}} (Ánh sáng phòng học VN khác studio chuẩn).
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
-\end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------
-% SLIDE 5: TV1 - TRÍCH XUẤT ĐẶC TRƯNG THỦ CÔNG
-% ------------------------------------------------------------------------------
-\begin{frame}{4. Phương Pháp 1: Trích Xuất 3 Nhóm Đặc Trưng Thủ Công}
-\begin{columns}[T]
-  \begin{column}{0.32\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=UITBlue, title=\textbf{1. Màu sắc (HSV)}]
-      \begin{itemize}
-        \item Tách biệt kênh sáng ($V$) khỏi sắc độ ($H, S$).
-        \item Histogram 3D: $8 \times 8 \times 8 = 512$ bins, chia tổng $\Rightarrow$ tỉ lệ pixel.
-        \item \textbf{Tác dụng:} Phân biệt rác hữu cơ xanh/vàng với bìa carton nâu.
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
-
-  \begin{column}{0.32\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=UITBlue, title=\textbf{2. Kết cấu (LBP)}]
-      \begin{itemize}
-        \item Local Binary Patterns Uniform ($P=24, R=3$).
-        \item Histogram $P+2 = 26$ chiều (25 mẫu uniform + 1 non-uniform).
-        \item \textbf{Tác dụng:} Bắt độ nhám/sần sùi của giấy, bìa vs độ láng mịn của nhựa/lon nhôm.
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
-
-  \begin{column}{0.32\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=UITBlue, title=\textbf{3. Biên dạng (HOG)}]
-      \begin{itemize}
-        \item Ảnh xám $128 \times 128$, 9 hướng, ô $16 \times 16$, block $2 \times 2$.
-        \item $7 \times 7$ block $\times$ 36 $= 1.764$ chiều.
-        \item \textbf{Tác dụng:} Nắm bắt cấu trúc hình học: Miệng lon tròn, thân chai dài, nắp nẹp hộp.
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
-\end{columns}
-
-\vspace{0.1cm}
+\vspace{0.2em}
 \centering
-\small\textbf{Ghép nối:} $\mathbf{x} = [\mathbf{f}_{\text{HSV}} \,\|\, \mathbf{f}_{\text{LBP}} \,\|\, \mathbf{f}_{\text{HOG}}] \in \mathbb{R}^{2.302}$ \quad ($512 + 26 + 1.764$)
+\begin{tikzpicture}[px/.style={minimum size=6.5mm, inner sep=0pt, draw=white, line width=1pt}]
+  \definecolor{cbrown}{RGB}{166,118,64}
+  \definecolor{cgreen}{RGB}{92,160,72}
+  \definecolor{cgray}{RGB}{150,150,160}
+  \foreach \c [count=\i] in {cbrown, cgreen, cbrown, cgray, cbrown, cgreen}
+    \node[px, fill=\c] at (\i*0.68, 0) {};
+  \node[font=\small] at (2.38, -0.95) {Pixel minh họa};
+
+  \draw[arr] (4.75, 0) -- node[above, font=\small, text=mainblue] {Đếm} (6.55, 0);
+
+  \draw[semithick] (6.9, -0.45) -- (10.1, -0.45);
+  \foreach \x/\h/\c/\n in {7.35/1.5/cbrown/3, 8.5/1.0/cgreen/2, 9.65/0.5/cgray/1} {
+    \fill[\c] (\x-0.35, -0.45) rectangle (\x+0.35, -0.45+\h);
+    \node[above, font=\small] at (\x, -0.45+\h) {\n};
+  }
+  \node[font=\small] at (8.5, -0.95) {Số pixel trong mỗi bin};
+\end{tikzpicture}
+
+\vspace{0.3em}
+\raggedright
+\textbf{Không gian màu HSV}
+\begin{itemize}
+  \item \textbf{H} — Sắc màu: nâu của carton, xanh của rau củ.
+  \item \textbf{S} — Độ bão hòa: màu tươi hay nhạt.
+  \item \textbf{V} — Mức sáng: tách riêng nên ít bị ảnh hưởng khi ánh sáng thay đổi.
+\end{itemize}
+\refline{Histogram mất thông tin vị trí: hai ảnh có cùng tỷ lệ màu sẽ cho cùng vector.}
 \end{frame}
 
-% ------------------------------------------------------------------------------
-% SLIDE 6: TV1 - NÉN PCA & PHÂN LOẠI ML
-% ------------------------------------------------------------------------------
-\begin{frame}{5. Phương Pháp 1: Chuẩn Hóa, Nén PCA \& Bộ Phân Loại ML}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \begin{block}{\textbf{Giảm chiều với PCA (95\% Variance)}}
-      \begin{itemize}
-        \item \textbf{Vấn đề:} Vector $2.302$ chiều gây hiện tượng \alert{Curse of Dimensionality} và làm chậm SVM.
-        \item \textbf{StandardScaler:} Chuẩn hóa zero-mean, unit-variance trước khi qua PCA.
-        \item \textbf{Kết quả PCA:} Giữ \textbf{95\% thông tin phương sai}, nén từ $2.302$ chiều xuống còn \textbf{693 chiều}.
-      \end{itemize}
-    \end{block}
-  \end{column}
-
-  \begin{column}{0.48\textwidth}
-    \begin{block}{\textbf{Chọn siêu tham số trên tập Validation}}
-      \begin{itemize}
-        \item \textbf{Mô hình 1: Support Vector Machine (SVM)}
-        \begin{itemize}
-          \item Kernel RBF: $K(\mathbf{x}, \mathbf{z}) = \exp(-\gamma \|\mathbf{x} - \mathbf{z}\|^2)$
-          \item Thử $C \in \{1,3,10,30\}$, $\gamma \in \{\text{scale}, 5\text{e-}4, 2\text{e-}3\}$
-          \item Tốt nhất: $C = 3, \, \gamma = 5\text{e-}4$ (val 72.6\%)
-        \end{itemize}
-        \item \textbf{Mô hình 2: XGBoost Classifier}
-        \begin{itemize}
-          \item 300 cây, $\text{max\_depth} = 5, \, \eta = 0.1$ (để so sánh).
-        \end{itemize}
-        \item Xuất xác suất dự đoán $p_i$ qua Platt Scaling / Softmax.
-      \end{itemize}
-    \end{block}
-  \end{column}
-\end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------
-% SLIDE 7: TV2 - HỌC SÂU MẠNG TÍCH CHẬP (CNN)
-% ------------------------------------------------------------------------------
-\begin{frame}{6. Phương Pháp 2: Mạng Tích Chập Sâu (MobileNetV4 CNN)}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \begin{block}{\textbf{Kiến trúc MobileNetV4 / LightWasteCNN}}
-      \begin{itemize}
-        \item Thiết kế chuyên biệt cho thiết bị nhúng \& thời gian thực.
-        \item Sử dụng \textbf{Universal Inverted Bottleneck (UIB)}:
-        \begin{itemize}
-          \item Giảm số lượng tham số ($\approx 3.2$ triệu params).
-          \item Duy trì receptive field sâu để học ngữ cảnh.
-        \end{itemize}
-        \item Global Average Pooling $\rightarrow$ Linear Layer (6 Classes).
-      \end{itemize}
-    \end{block}
-  \end{column}
-
-  \begin{column}{0.48\textwidth}
-    \begin{block}{\textbf{Chiến Lược Huấn Luyện \& Augmentation}}
-      \begin{itemize}
-        \item \textbf{Augmentation:} ColorJitter (độ sáng phòng học), RandomRotation ($\pm 15^\circ$), Horizontal Flip.
-        \item \textbf{Optimizer:} AdamW ($\text{lr} = 3 \times 10^{-4}$, weight decay $10^{-4}$).
-        \item \textbf{Learning Rate Scheduler:} CosineAnnealingLR.
-        \item \textbf{Loss Function:} Cross-Entropy Loss.
-        \item \textbf{EarlyStopping:} Kiềm chế overfitting sau 7 epochs.
-      \end{itemize}
-    \end{block}
-  \end{column}
-\end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------
-% SLIDE 8: TV2 - GIẢI THÍCH MÔ HÌNH VỚI GRAD-CAM
-% ------------------------------------------------------------------------------
-\begin{frame}{7. Phương Pháp 2: Khả Năng Giải Thích (Explainable AI - Grad-CAM)}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \textbf{Nguyên lý Toán học của Grad-CAM:}
-    \begin{enumerate}
-      \item Đạo hàm điểm số lớp dự đoán $y^c$ theo feature map $A^k$ tầng Conv cuối:
-      $$\alpha_k^c = \frac{1}{Z} \sum_{i} \sum_{j} \frac{\partial y^c}{\partial A_{i,j}^k}$$
-      \item Tổ hợp tuyến tính có trọng số và áp dụng ReLU:
-      $$L_{\text{Grad-CAM}}^c = \text{ReLU}\left( \sum_k \alpha_k^c A^k \right)$$
-    \end{enumerate}
-    \vspace{0.1cm}
-    \alert{\textbf{Ý nghĩa:}} Chỉ kích hoạt các vùng có đóng góp dương làm tăng xác suất của lớp dự đoán.
-  \end{column}
-
-  \begin{column}{0.48\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=GreenRecycle, title=\textbf{Chứng minh CNN không học vẹt}]
-      \begin{itemize}
-        \item \textbf{Vỏ lon kim loại (`metal`):} Grad-CAM rực đỏ tập trung tại \textbf{khoen giật và vành nắp lon}.
-        \item \textbf{Chai nhựa (`plastic`):} Tập trung vào \textbf{vòng ren nắp chai và độ thon eo}.
-        \item \textbf{Bìa cứng (`cardboard`):} Phủ đều trên \textbf{sợi gân sóng và màu nâu đặc trưng}.
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
-\end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------
-% SLIDE 9: KẾT QUẢ THỰC NGHIỆM ĐỐI SÁNH
-% ------------------------------------------------------------------------------
-\begin{frame}{8. Kết Quả Thực Nghiệm \& Đối Sánh Định Lượng}
+\begin{frame}{Histogram HSV — Cách nhóm áp dụng}
 \centering
-\small
-\begin{tabular}{lcccccc}
-  \toprule
-  \textbf{Mô hình} & \textbf{Tập Test} & \textbf{Accuracy} & \textbf{Macro F1} & \textbf{Độ trễ CPU} & \textbf{FPS} & \textbf{Size} \\
-  \midrule
-  \textbf{SVM (HSV+LBP+HOG)} & Standard (689 ảnh) & 76.5\% & 76.1\% & 31.5 ms & 32 & 23.9 MB \\
-  \textbf{XGBoost (Cổ điển)} & Standard (689 ảnh) & 66.8\% & 66.0\% & 56.8 ms & 18 & 10.3 MB \\
-  \textbf{CNN (TV2)} & Standard (689 ảnh) & \alert{chờ TV2} & \alert{chờ TV2} & \alert{chờ TV2} & \alert{chờ TV2} & \alert{chờ TV2} \\
-  \midrule
-  \textbf{SVM (HSV+LBP+HOG)} & VN Real (120 ảnh) & \alert{chờ chụp} & \alert{chờ chụp} & 31.5 ms & 32 & 23.9 MB \\
-  \textbf{CNN (TV2)} & VN Real (120 ảnh) & \alert{chờ TV2} & \alert{chờ TV2} & \alert{chờ TV2} & \alert{chờ TV2} & \alert{chờ TV2} \\
-  \bottomrule
-\end{tabular}
+\begin{tikzpicture}
+  \node[fbox] (a) {Ảnh RGB\\$224 \times 224$};
+  \node[fbox, right=6mm of a] (b) {Chuyển sang HSV\\8 bin mỗi kênh};
+  \node[fbox, right=6mm of b] (c) {Đếm pixel theo bộ ba bin\\$8^3 = 512$ bin};
+  \node[fbox, right=6mm of c] (d) {Chuẩn hóa\\tổng bằng 1};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+\end{tikzpicture}
 
-\vspace{0.3cm}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \begin{tcolorbox}[colback=UITBlue!5, colframe=UITBlue, title=\footnotesize \textbf{Ưu thế của Nhánh Cổ điển (TV1)}]
-      \begin{itemize}\footnotesize
-        \item Train hoàn toàn trên CPU trong $\sim$3 phút, không cần GPU.
-        \item Giải thích được từng đặc trưng (ablation: HSV + HOG đóng góp chính).
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
-
-  \begin{column}{0.48\textwidth}
-    \begin{tcolorbox}[colback=GreenRecycle!5, colframe=GreenRecycle, title=\footnotesize \textbf{Ưu thế của Nhánh Học sâu (TV2)}]
-      \begin{itemize}\footnotesize
-        \item Độ chính xác \textbf{vượt trội gần 20\%} trên tập test chuẩn.
-        \item Khả năng kháng nhiễu và thích ứng miền (Domain Adaptation) tại VN tốt hơn rất nhiều.
-      \end{itemize}
-    \end{tcolorbox}
-  \end{column}
-\end{columns}
+\vspace{1em}
+\raggedright
+\textbf{Số bin}
+\begin{itemize}
+  \item $8 \times 8 \times 8 = 512$ bin đủ phân biệt màu chủ đạo (carton nâu, rác hữu cơ xanh) mà vector không quá thưa.
+\end{itemize}
+\textbf{Cấu hình OpenCV}
+\begin{itemize}
+  \item Dùng \cls{cv2.COLOR\_RGB2HSV}. OpenCV lưu H theo nửa góc sắc màu.
+  \item Miền lập histogram là $H \in [0, 180)$ và $S, V \in [0, 256)$.
+\end{itemize}
+\refline{Tham khảo \rlink{https://docs.opencv.org/4.x/de/d25/imgproc_color_conversions.html}{tài liệu OpenCV — Color conversions}.}
 \end{frame}
 
-% ------------------------------------------------------------------------------
-% SLIDE 10: MA TRẬN NHẦM LẪN (CONFUSION MATRIX)
-% ------------------------------------------------------------------------------
-\begin{frame}{9. Phân Tích Ma Trận Nhầm Lẫn (Confusion Matrix)}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \centering
-    \textbf{Thành viên 1: HSV + LBP + HOG + SVM}\\
-    \vspace{0.1cm}
-    \begin{tcolorbox}[colback=white, colframe=UITBlue]
-      \centering
-      \small
-      \alert{\textbf{Các cặp nhầm nhiều nhất (test):}}\\
-      \texttt{Plastic} $\rightarrow$ \texttt{Glass}: 17 ảnh\\
-      \texttt{Metal} $\rightarrow$ \texttt{Plastic}: 12 ảnh\\
-      \texttt{Glass} $\rightarrow$ \texttt{Biological}: 11 ảnh\\
-      Vật trong suốt / bóng phản chiếu lấy màu của nền nên HSV bị ``đánh lừa''; chai xanh trên nền cỏ bị đoán là rác hữu cơ.
-    \end{tcolorbox}
-  \end{column}
-
-  \begin{column}{0.48\textwidth}
-    \centering
-    \textbf{Thành viên 2: MobileNetV4 CNN}\\
-    \vspace{0.1cm}
-    \begin{tcolorbox}[colback=white, colframe=GreenRecycle]
-      \centering
-      \small
-      \textbf{Khắc phục triệt để:}\\
-      Đường chéo ma trận đậm rõ rệt.\\
-      Lớp \texttt{Cardboard} và \texttt{Metal} đạt độ chính xác $> 96\%$.\\
-      Nhận diện chính xác chai nhựa nhờ hoa văn nắp chai và viền gân trợ lực.
-    \end{tcolorbox}
-  \end{column}
-\end{columns}
-\end{frame}
-
-% ------------------------------------------------------------------------------
-% SLIDE 11: CASE STUDY: "A SAI NHƯNG B ĐÚNG" (ĐẶC TRƯNG GU UIT)
-% ------------------------------------------------------------------------------
-\begin{frame}{10. Phân Tích Ca Điển Hình: ``Phương Pháp 1 Sai Nhưng 2 Đúng''}
-\begin{columns}[T]
+\begin{frame}{LBP — Mô tả kết cấu bề mặt}
+\begin{columns}[c,onlytextwidth]
   \begin{column}{0.38\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=AccentRed, title=\textbf{Tình huống thực tế}]
-      \textbf{Mẫu thử:} Chai nước suối Lavie trong suốt đặt trên mặt bàn gỗ.\\
-      \textbf{Ground Truth:} \texttt{Plastic} (Nhựa).
-    \end{tcolorbox}
-    \vspace{0.2cm}
+    \centering
+    \begin{tikzpicture}[
+      cell/.style={draw=mainblue, minimum size=6.5mm, inner sep=0pt, anchor=center, font=\small}]
+      \matrix (g) [matrix of nodes, ampersand replacement=\&, nodes={cell},
+                   column sep=-\pgflinewidth, row sep=-\pgflinewidth] {
+        6 \& 5 \& 2 \\
+        7 \& |[fill=mainblue!15]| \textbf{6} \& 1 \\
+        9 \& 8 \& 7 \\
+      };
+      \matrix (b) [matrix of nodes, ampersand replacement=\&, nodes={cell},
+                   column sep=-\pgflinewidth, row sep=-\pgflinewidth, right=12mm of g] {
+        1 \& 0 \& 0 \\
+        1 \& |[fill=mainblue!15]| {} \& 0 \\
+        1 \& 1 \& 1 \\
+      };
+      \draw[arr] (g.east) -- node[above, font=\scriptsize] {$\geq$ tâm?} (b.west);
+    \end{tikzpicture}
+
+    \vspace{0.5em}
+    {\footnotesize Ví dụ $P = 8$, $R = 1$: đọc theo vòng được\\
+     \cls{10001111}, có 2 lần chuyển $0 \leftrightarrow 1$\\nên là mẫu \emph{uniform}.}
+  \end{column}
+  \begin{column}{0.59\textwidth}
+    \textbf{Ý tưởng}
     \begin{itemize}
-      \item \textbf{Phương pháp 1 đoán:} \alert{\texttt{Glass}} (Sai)
-      \item \textbf{Phương pháp 2 đoán:} \textcolor{GreenRecycle}{\textbf{\texttt{Plastic}}} (Đúng, 96.4\%)
+      \item So sánh độ xám của pixel tâm với $P$ điểm lân cận trên đường tròn bán kính $R$.
+      \item Histogram của các mã nhị phân mô tả kết cấu bề mặt.
+    \end{itemize}
+    \textbf{Cách nhóm áp dụng}
+    \begin{itemize}
+      \item Làm mờ Gaussian $3 \times 3$ để giảm nhiễu nén JPEG.
+      \item $P = 24$, $R = 3$, chế độ \cls{uniform}.
+      \item Histogram chuẩn hóa $P + 2 =$ \textbf{26 chiều}.
+      \item Phân biệt bề mặt nhám (giấy, carton) với bề mặt láng (nhựa, thủy tinh).
     \end{itemize}
   \end{column}
+\end{columns}
+\refline{Tham khảo \rlink{https://scikit-image.org/docs/stable/api/skimage.feature.html}{scikit-image — local\_binary\_pattern}. Thuật toán: Ojala và cộng sự (2002).}
+\end{frame}
 
-  \begin{column}{0.58\textwidth}
-    \begin{block}{\textbf{Giải thích bản chất dưới góc độ Thị giác máy tính}}
+\begin{frame}{HOG — Mô tả đường nét theo vùng}
+\centering
+\includegraphics[width=0.78\textwidth]{images/hog_3panel.png}
+
+\vspace{0.4em}
+\raggedright
+\begin{itemize}
+  \item Tính hướng và độ lớn gradient tại từng pixel.
+  \item Trong mỗi cell, gom gradient theo hướng để tạo histogram.
+  \item Chuẩn hóa theo block, rồi ghép các block thành vector HOG.
+\end{itemize}
+\refline{Thuật toán: \rlink{https://inria.hal.science/inria-00548512}{Dalal và Triggs (2005)}.}
+\end{frame}
+
+\begin{frame}{HOG — Cách nhóm áp dụng}
+\centering
+\begin{tikzpicture}
+  \node[fbox] (a) {Ảnh xám\\$128 \times 128$};
+  \node[fbox, right=5mm of a] (b) {Cell $16 \times 16$ pixel\\9 bin hướng trên $[0^\circ, 180^\circ)$};
+  \node[fbox, right=5mm of b] (c) {Block $2 \times 2$ cell\\L2-Hys};
+  \node[fbox, right=5mm of c] (d) {Ghép $7 \times 7$ block\\Vector 1.764 chiều};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \draw[arr] (c) -- (d);
+\end{tikzpicture}
+
+\vspace{0.8em}
+\raggedright
+\textbf{L2-Hys trên từng block} $\mathbf{x} \in \mathbb{R}^{36}$
+\[\mathbf{u} = \mathrm{L2}(\mathbf{x}) \;\longrightarrow\; v_i = \min(u_i,\, 0{,}2) \;\longrightarrow\; \mathbf{z} = \mathrm{L2}(\mathbf{v})\]
+\textbf{Ghép vector đưa vào SVM / XGBoost}
+\begin{itemize}
+  \item Nối ba nhóm đặc trưng: HSV (512) + LBP (26) + HOG (1.764) = \textbf{2.302 chiều}.
+  \item \cls{StandardScaler} $\longrightarrow$ PCA giữ 95\% phương sai, còn \textbf{693 chiều}. Chỉ fit trên train.
+\end{itemize}
+\refline{Tham khảo \rlink{https://inria.hal.science/inria-00548512}{Dalal và Triggs (2005), mục 6.4} \,•\, PCA trong \rlink{https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html}{tài liệu scikit-learn}.}
+\end{frame}
+
+\begin{frame}{SVM — Phân loại bằng biên phân cách}
+\begin{columns}[c,onlytextwidth]
+  \begin{column}{0.44\textwidth}
+    \centering
+    \begin{tikzpicture}[scale=0.62,
+        pa/.style={circle, fill=orange!80!black, inner sep=1.7pt},
+        pb/.style={rectangle, fill=mainblue!75, inner sep=2.1pt},
+        sv/.style={circle, draw=black, thick, minimum size=9pt, inner sep=0pt}]
+      \draw[gray!60, ->] (0,0) -- (7.2,0);
+      \draw[gray!60, ->] (0,0) -- (0,5.6);
+      % biên phân cách và hai biên lề
+      \draw[thick] (0.6,0.4) -- (6.4,5.2);
+      \draw[dashed] (1.6,0.0) -- (7.0,4.47);
+      \draw[dashed] (0.0,1.10) -- (5.4,5.57);
+      \draw[<->, red!70!black] (3.35,2.68) -- (3.95,1.95);
+      \node[font=\scriptsize, text=red!70!black] at (3.2,2.0) {lề};
+      \foreach \x/\y in {4.6/1.0, 5.4/1.6, 6.2/2.2, 5.0/0.6, 6.4/1.0, 4.4/0.4} \node[pa] at (\x,\y) {};
+      \foreach \x/\y in {0.8/3.2, 1.4/4.4, 0.6/4.6, 2.2/4.8, 1.2/3.8, 0.5/2.6} \node[pb] at (\x,\y) {};
+      \node[pa] (s1) at (4.30,2.23) {}; \node[sv] at (s1) {};
+      \node[pb] (s2) at (2.20,2.92) {}; \node[sv] at (s2) {};
+    \end{tikzpicture}
+
+    \vspace{0.2em}
+    {\scriptsize Đường liền: biên phân cách. Nét đứt: hai biên lề.\\Điểm khoanh tròn là support vector.}
+  \end{column}
+  \begin{column}{0.53\textwidth}
+    \begin{enumerate}
+      \item Biểu diễn mỗi ảnh bằng một \textbf{vector đặc trưng}.
+      \item Học biên phân cách, cân bằng giữa \textbf{lề rộng} và mức phạt các điểm vi phạm lề (tham số $C$).
+      \item \textbf{Kernel RBF} đưa dữ liệu lên không gian mới để biên có thể cong ($\gamma$ quyết định độ cong).
+      \item Dự đoán nhãn của ảnh mới theo phía của biên.
+    \end{enumerate}
+  \end{column}
+\end{columns}
+
+\vspace{0.6em}
+\textbf{XGBoost (đối chiếu):} cộng dồn nhiều cây quyết định, mỗi cây mới học sửa phần sai của các cây trước.
+\refline{Đọc thêm: \rlink{https://scikit-learn.org/stable/modules/svm.html}{scikit-learn — Support Vector Machines} \,•\, \rlink{https://arxiv.org/abs/1603.02754}{Chen và Guestrin (KDD 2016) — XGBoost}.}
+\end{frame}
+
+\begin{frame}{SVM và XGBoost — Cách nhóm áp dụng}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+  \toprule
+  \textbf{Thành phần} & \textbf{Cấu hình sử dụng} \\
+  \midrule
+  Biểu diễn ảnh & HSV + LBP + HOG, 2.302 chiều. \\ \midrule
+  Tiền xử lý & \cls{StandardScaler}, PCA giữ 95\% phương sai (693 chiều). \\ \midrule
+  Bộ phân loại chính & \cls{SVC}, kernel RBF, đa lớp theo one-vs-one. \\ \midrule
+  Tìm tham số & $C \in \{1;\, 3;\, 10;\, 30\}$, $\gamma \in \{\cls{scale};\, 0{,}0005;\, 0{,}002\}$, gồm 12 cấu hình. \\ \midrule
+  Mô hình đối chiếu & XGBoost, 300 cây, \cls{max\_depth=5}, \cls{learning\_rate=0.1}. \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{0.6em}
+Đóng góp của từng nhóm đặc trưng được đo bằng thí nghiệm \textbf{ablation} ở mục 4.3.
+\refline{Tham khảo \rlink{https://scikit-learn.org/stable/modules/generated/sklearn.svm.SVC.html}{scikit-learn — SVC (kernel, C, gamma)} \,•\, \rlink{https://xgboost.readthedocs.io/}{tài liệu XGBoost}.}
+\end{frame}
+
+\begin{frame}{Đặc trưng thủ công — Minh họa trên một mẫu thực tế}
+\centering
+\includegraphics[width=\textwidth,height=0.8\textheight,keepaspectratio]{images/pipeline_metal_0017.png}
+\end{frame}
+
+\begin{frame}{CNN — Học đặc trưng trực tiếp từ ảnh}
+\begin{enumerate}
+  \item Nhận ảnh đầu vào dưới dạng \textbf{tensor pixel}.
+  \item Học đặc trưng bằng các \textbf{bộ lọc tích chập dùng chung trọng số}: tầng đầu bắt cạnh, màu; tầng sau bắt hình dạng, chất liệu.
+  \item Thu nhỏ bản đồ đặc trưng qua từng khối, gom lại bằng pooling, rồi dự đoán nhãn.
+\end{enumerate}
+
+\vspace{0.4em}
+\centering
+\begin{tikzpicture}[fm/.style={draw=mainblue, fill=mainblue!18, line width=0.5pt},
+                    lbl/.style={font=\scriptsize, align=center}]
+  \node[inner sep=0pt] (img) at (0,0) {\includegraphics[width=1.75cm,height=1.75cm]{images/sample_glass.jpg}};
+  \node[lbl, below=1mm of img] {Ảnh $224 \times 224 \times 3$};
+  % ba nhóm bản đồ đặc trưng, nhỏ dần và dày dần
+  \foreach \i in {0,...,3} \draw[fm] (1.7+\i*0.12, -0.80+\i*0.08) rectangle ++(1.45,1.45);
+  \node[lbl] at (2.6,-1.25) {Conv + BN + ReLU\\$112 \times 112$};
+  \foreach \i in {0,...,6} \draw[fm] (4.0+\i*0.11, -0.55+\i*0.06) rectangle ++(1.0,1.0);
+  \node[lbl] at (4.85,-1.25) {Khối giữa\\$28 \times 28$};
+  \foreach \i in {0,...,10} \draw[fm] (6.1+\i*0.09, -0.32+\i*0.04) rectangle ++(0.55,0.55);
+  \node[lbl] at (6.85,-1.25) {Khối cuối\\$7 \times 7$};
+  % GAP và bộ phân loại
+  \foreach \j in {0,...,7} \draw[fm, fill=mainblue!35] (8.45, -0.85+\j*0.21) rectangle ++(0.2,0.21);
+  \node[lbl] at (8.55,-1.25) {GAP};
+  \foreach \j/\c in {0/cardboard,1/glass,2/metal,3/paper,4/plastic,5/biological}
+    \node[draw=mainblue, fill=white, minimum width=0.26cm, minimum height=0.26cm, inner sep=0pt,
+          label={[font=\scriptsize, inner sep=1.5pt]right:\c}] (o\j) at (10.0, 0.80-\j*0.32) {};
+  \node[lbl] at (10.35,-1.25) {Softmax 6 lớp};
+  \draw[arr] (img.east) -- (1.65,0);
+  \draw[arr] (3.55,0) -- (3.95,0);
+  \draw[arr] (5.7,0) -- (6.05,0);
+  \draw[arr] (7.6,0) -- (8.4,0);
+  \draw[arr] (8.7,0) -- (9.8,0);
+\end{tikzpicture}
+\refline{Đọc thêm: \rlink{https://cs231n.github.io/convolutional-networks/}{CS231n — Convolutional Neural Networks}.}
+\end{frame}
+
+\begin{frame}{CNN — Kiến trúc LightWasteCNN nhóm tự xây}
+Mỗi khối gồm Conv $3 \times 3$ với stride 2, kèm BatchNorm và ReLU. Sau năm khối là Global Average Pooling và bộ phân loại.
+
+\vspace{0.5em}
+{\renewcommand{\arraystretch}{1.12}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lll@{}}
+  \toprule
+  \textbf{Thành phần} & \textbf{Kích thước đầu ra} & \textbf{Ghi chú} \\
+  \midrule
+  Đầu vào RGB & $224 \times 224 \times 3$ & Chuẩn hóa theo ImageNet \\
+  Sau khối 32 kênh & $112 \times 112 \times 32$ & \\
+  Sau khối 64 kênh & $56 \times 56 \times 64$ & \\
+  Sau khối 128 kênh & $28 \times 28 \times 128$ & \\
+  Sau khối 256 kênh & $14 \times 14 \times 256$ & \\
+  Sau khối 384 kênh & $7 \times 7 \times 384$ & Tầng lấy Grad-CAM \\
+  GAP & 384 phần tử & \\
+  Bộ phân loại & 6 lớp & Dropout(0,3), Linear, Softmax \\
+  \bottomrule
+\end{tabular*}}
+\end{frame}
+
+\begin{frame}{CNN — Cách nhóm huấn luyện}
+\begin{tabularx}{\textwidth}{@{}l Y@{}}
+  \toprule
+  \textbf{Thành phần} & \textbf{Cấu hình sử dụng} \\
+  \midrule
+  Tiền xử lý & Resize $224 \times 224$, chuẩn hóa theo mean và std của ImageNet. \\ \midrule
+  Hàm mất mát & Cross-entropy cho sáu lớp, label smoothing 0,05. \\ \midrule
+  Optimizer & AdamW, learning rate $2 \times 10^{-4}$, weight decay $10^{-4}$. \\ \midrule
+  Learning rate & Giảm theo cosine ở mỗi epoch, mức tối thiểu $10^{-6}$. \\ \midrule
+  Batch, epoch & Batch 32, tối đa 30 epoch, seed 42, early stopping với patience 8. \\ \midrule
+  Chọn checkpoint & Macro-F1 cao nhất trên validation. \\
+  \bottomrule
+\end{tabularx}
+
+\vspace{0.6em}
+Bốn kiến trúc CNN dùng chung cấu hình này để so sánh công bằng.
+\refline{Tham khảo cài đặt: \rlink{https://pytorch.org/docs/stable/generated/torch.optim.AdamW.html}{AdamW} \,•\, \rlink{https://pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html}{CosineAnnealingLR}.}
+\end{frame}
+
+\begin{frame}{CNN — Tăng cường dữ liệu trên train}
+\centering
+\includegraphics[width=0.92\textwidth]{images/aug_5panel.png}
+
+\vspace{0.5em}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.485\textwidth}
+    \begin{block}{Các phép biến đổi}
+      \footnotesize
       \begin{itemize}
-        \item \textbf{Tại sao Nhánh 1 (Cổ điển) thất bại?}
-        \begin{itemize}
-          \item Thân chai nhựa trong suốt làm lộ vân gỗ mặt bàn $\rightarrow$ HSV Histogram thu được màu nâu thay vì màu đặc trưng.
-          \item HOG chỉ thấy đường bao thẳng đứng hình trụ $\rightarrow$ Giống hệt chai rượu thủy tinh.
-        \end{itemize}
-        \item \textbf{Tại sao Nhánh 2 (CNN + Grad-CAM) chiến thắng?}
-        \begin{itemize}
-          \item Grad-CAM cho thấy mạng tập trung vào \textbf{nắp nhựa màu xanh dương} và \textbf{độ biến dạng/móp méo} của vỏ chai PET mỏng.
-        \end{itemize}
+        \item \textbf{Mọi tập:} Resize $224 \times 224$, chuẩn hóa theo ImageNet.
+        \item \textbf{Chỉ train:} lật ngang, xoay $\pm 15^\circ$, tương phản 0,85–1,15, độ sáng $\pm 0{,}08$.
+      \end{itemize}
+    \end{block}
+  \end{column}
+  \begin{column}{0.485\textwidth}
+    \begin{block}{Hai lựa chọn có chủ đích}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Không dịch hue lớn:} tránh đổi tông màu làm lẫn \cls{cardboard} với \cls{biological}.
+        \item \textbf{Validation và test giữ nguyên:} không augmentation để đánh giá khách quan.
       \end{itemize}
     \end{block}
   \end{column}
 \end{columns}
 \end{frame}
 
-% ------------------------------------------------------------------------------
-% SLIDE 12: DEMO HỆ THỐNG THỰC TẾ
-% ------------------------------------------------------------------------------
-\begin{frame}{11. Trình Diễn Hệ Thống Demo (Real-Time Live Demo)}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=UITBlue, title=\textbf{OpenCV Split-Screen Demo}]
+\begin{frame}{ResNet — Học phần dư}
+\begin{columns}[T,onlytextwidth]
+  \begin{column}{0.53\textwidth}
+    \begin{block}{Hạn chế của mạng CNN sâu thông thường}
+      \footnotesize
       \begin{itemize}
-        \item Chạy luồng Webcam song song 2 mô hình.
-        \item Khung hình chia đôi:
-        \begin{itemize}
-          \item \textbf{Trái:} TV1 (HOG Edge Overlay + SVM).
-          \item \textbf{Phải:} TV2 (Grad-CAM Heatmap + CNN).
-        \end{itemize}
-        \item Đo đạc FPS và độ trễ thực tế.
-        \item Hộp viền Bounding Guide $300 \times 300$ hỗ trợ canh vật thể.
+        \item \textbf{Suy thoái khi tăng độ sâu:} gradient nhỏ dần khi truyền ngược qua nhiều tầng, mạng sâu hơn lại có lỗi train cao hơn.
       \end{itemize}
-    \end{tcolorbox}
+    \end{block}
+    \vspace{0.3em}
+    \begin{block}{Nguyên lý học phần dư}
+      \footnotesize
+      \begin{itemize}
+        \item \textbf{Học phần dư} $\mathcal{F}(\mathbf{x}) = \mathcal{H}(\mathbf{x}) - \mathbf{x}$ thay vì học toàn bộ ánh xạ $\mathcal{H}(\mathbf{x})$.
+        \item \textbf{Đường tắt (identity shortcut):} cộng thẳng $\mathbf{x}$ vào đầu ra, gradient đi thẳng về các tầng đầu.
+      \end{itemize}
+    \end{block}
   \end{column}
-
-  \begin{column}{0.48\textwidth}
-    \begin{tcolorbox}[colback=white, colframe=GreenRecycle, title=\textbf{Streamlit Interactive Web Dashboard}]
-      \begin{itemize}
-        \item Chế độ Tải ảnh chụp kiểm thử hoặc chụp từ camera.
-        \item Biểu đồ xác suất 6 lớp trực quan.
-        \item Phân loại tự động theo \textbf{Luật BVMT Việt Nam}:
-        \begin{itemize}
-          \item \textbf{Thùng Tái Chế} (Nhựa, Kim loại, Giấy,...)
-          \item \textbf{Thùng Hữu Cơ} (Thức ăn thừa, lá cây)
-        \end{itemize}
-      \end{itemize}
-    \end{tcolorbox}
+  \begin{column}{0.43\textwidth}
+    \begin{block}{Cấu trúc khối phần dư}
+      \centering
+      \begin{tikzpicture}[wl/.style={draw=black, fill=white, minimum width=2.3cm, minimum height=0.5cm, font=\footnotesize},
+                          node distance=4.5mm]
+        \node[font=\small] (x) {$\mathbf{x}$};
+        \node[wl, below=of x] (w1) {weight layer};
+        \node[wl, below=7mm of w1] (w2) {weight layer};
+        \node[circle, draw, inner sep=0pt, minimum size=4mm, below=of w2] (add) {$+$};
+        \node[font=\scriptsize, below=3mm of add] (out) {\cls{relu}};
+        \draw[-{Stealth}] (x) -- (w1);
+        \draw[-{Stealth}] (w1) -- node[right, font=\scriptsize] {\cls{relu}} (w2);
+        \draw[-{Stealth}] (w2) -- (add);
+        \draw[-{Stealth}] (add) -- (out);
+        \draw[-{Stealth}, thick, mainblue] ($(x.south)+(0,-1mm)$) -- ++(1.9,0) |- (add.east)
+              node[pos=0.25, right, font=\scriptsize, align=center, text=mainblue] {$\mathbf{x}$\\\emph{identity}};
+        \draw[decorate, decoration={brace, amplitude=4pt}] ($(w2.south west)+(-1mm,0)$) -- ($(w1.north west)+(-1mm,0)$)
+              node[midway, left=4pt, font=\scriptsize] {$\mathcal{F}(\mathbf{x})$};
+        \node[left=1mm of add, font=\scriptsize] {$\mathcal{F}(\mathbf{x}) + \mathbf{x}$};
+      \end{tikzpicture}
+    \end{block}
   \end{column}
 \end{columns}
-
-\vspace{0.2cm}
-\centering
-\alert{\textbf{[CHUYỂN SANG MÀN HÌNH CHẠY WEBCAM DEMO TRỰC TIẾP]}}
+\refline{Bài báo gốc: \rlink{https://arxiv.org/abs/1512.03385}{He và cộng sự (CVPR 2016) — Deep Residual Learning for Image Recognition}.}
 \end{frame}
 
-% ------------------------------------------------------------------------------
-% SLIDE 13: KẾT LUẬN & HƯỚNG MỞ RỘNG
-% ------------------------------------------------------------------------------
-\begin{frame}{12. Kết Luận \& Hướng Phát Triển}
-\begin{columns}[T]
-  \begin{column}{0.48\textwidth}
-    \begin{block}{\textbf{Kết Luận Rút Ra}}
-      \begin{itemize}
-        \item \textbf{Thị giác cổ điển:} Phù hợp hệ thống IoT/Edge siêu tiết kiệm năng lượng, phông nền cố định, tốc độ yêu cầu $> 100$ FPS.
-        \item \textbf{Mạng tích chập sâu:} Bắt buộc đối với môi trường thực tế phức tạp, ánh sáng thay đổi và rác thải biến dạng.
-        \item \textbf{Grad-CAM} là công cụ đắc lực để gỡ lỗi mô hình thị giác máy tính.
-      \end{itemize}
-    \end{block}
-  \end{column}
+\begin{frame}{Transfer Learning — Ba kiến trúc pretrained}
+\vspace{0.3em}
+{\small\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\textwidth}{@{}l Y r r@{}}
+  \toprule
+  \textbf{Kiến trúc} & \textbf{Ý tưởng chính} & \textbf{Tham số} & \textbf{Dung lượng} \\
+  \midrule
+  ResNet-18 & 8 khối phần dư, mỗi khối 2 Conv $3 \times 3$. & 11,2 triệu & 42,7 MiB \\
+  ResNet-50 & 16 khối \emph{bottleneck} $1{\times}1 \rightarrow 3{\times}3 \rightarrow 1{\times}1$. & 23,5 triệu & 90,0 MiB \\
+  MobileNetV4 Conv Small & Tích chập tách kênh, thiết kế cho CPU. & 2,5 triệu & 9,7 MiB \\
+  LightWasteCNN & Nhóm tự xây, train từ đầu. & 1,3 triệu & 4,9 MiB \\
+  \bottomrule
+\end{tabularx}}
 
+\vspace{0.5em}
+\textbf{Tùy chỉnh cho bài toán rác}
+\begin{itemize}
+  \item Khởi tạo ba mạng pretrained từ trọng số ImageNet của \cls{timm}, thay lớp cuối bằng lớp 6 đầu ra.
+  \item \textbf{Warm-up:} 3 epoch đầu chỉ train lớp phân loại, sau đó fine-tune toàn mạng.
+\end{itemize}
+\refline{Số tham số tính với lớp cuối 6 đầu ra. Tham khảo \rlink{https://arxiv.org/abs/2404.10518}{Qin và cộng sự (2024) — MobileNetV4} \,•\, \rlink{https://huggingface.co/docs/timm}{thư viện timm}.}
+\end{frame}
+
+\begin{frame}{Grad-CAM — Giải thích quyết định của CNN}
+\textbf{Nguyên lý:} đo đóng góp của từng bản đồ đặc trưng $A^k$ ở tầng tích chập cuối vào điểm số $y^c$ của lớp dự đoán.
+\[\alpha_k^c = \frac{1}{Z}\sum_i \sum_j \frac{\partial y^c}{\partial A_{ij}^k}, \qquad
+  L_{\text{Grad-CAM}}^c = \mathrm{ReLU}\Bigl(\sum_k \alpha_k^c A^k\Bigr).\]
+\textbf{Cách nhóm cài đặt}
+\begin{itemize}
+  \item Lấy tầng không gian cuối trước pooling: \cls{features[-1]} (LightWasteCNN), \cls{layer4[-1]} (ResNet-18, ResNet-50), \cls{blocks[-1]} (MobileNetV4).
+  \item Tính gradient bằng \cls{torch.autograd.grad}, rồi phủ bản đồ nhiệt lên ảnh gốc.
+  \item Bản đồ nhiệt chỉ cho biết vùng ảnh mô hình chú ý, không chứng minh quan hệ nhân quả.
+\end{itemize}
+\refline{Bài báo gốc: \rlink{https://arxiv.org/abs/1610.02391}{Selvaraju và cộng sự (ICCV 2017) — Grad-CAM}.}
+\end{frame}
+
+% ==============================================================================
+% PHẦN 4
+% ==============================================================================
+\section{Thực nghiệm}
+
+\begin{frame}{4.1 Bộ dữ liệu — Nguồn ảnh và gộp lớp}
+Dùng bộ công khai \textbf{Garbage Classification (12 classes)} trên Kaggle, gộp thành 6 lớp.
+
+\vspace{0.2em}
+{\renewcommand{\arraystretch}{1.05}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llr@{}}
+  \toprule
+  \textbf{Lớp của nhóm} & \textbf{Lớp gốc trong bộ Kaggle} & \textbf{Số ảnh gốc} \\
+  \midrule
+  \cls{cardboard} & cardboard & 891 \\
+  \cls{glass} & brown-glass + green-glass + white-glass & 2.011 \\
+  \cls{metal} & metal & 769 \\
+  \cls{paper} & paper & 1.050 \\
+  \cls{plastic} & plastic & 865 \\
+  \cls{biological} & biological & 985 \\
+  \bottomrule
+\end{tabular*}}
+
+\vspace{0.3em}
+\begin{itemize}
+  \item Lấy ngẫu nhiên tối đa \textbf{800 ảnh mỗi lớp} (seed 42); \cls{metal} chỉ có 769 ảnh.
+  \item Bốn lớp battery, clothes, shoes, trash \textbf{không dùng để train}, chỉ dùng ở mục 4.5.
+\end{itemize}
+\refline{Nguồn dữ liệu: \rlink{https://www.kaggle.com/datasets/mostafaabla/garbage-classification}{Kaggle — Garbage Classification (12 classes)}.}
+\end{frame}
+
+\begin{frame}{4.1 Bộ dữ liệu — Phân bố theo lớp}
+\begin{itemize}
+  \item Ba tập đều có đủ sáu lớp, mỗi lớp 560 / 120 / 120 ảnh; riêng \cls{metal} thiếu ảnh nên test còn 89.
+\end{itemize}
+
+\vspace{0.3em}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+  \toprule
+  \textbf{Lớp} & \textbf{Train} & \textbf{Validation} & \textbf{Test} & \textbf{Tổng} \\
+  \midrule
+  \cls{cardboard}  & 560 & 120 & 120 & 800 \\
+  \cls{glass}      & 560 & 120 & 120 & 800 \\
+  \cls{metal}      & 560 & 120 &  89 & 769 \\
+  \cls{paper}      & 560 & 120 & 120 & 800 \\
+  \cls{plastic}    & 560 & 120 & 120 & 800 \\
+  \cls{biological} & 560 & 120 & 120 & 800 \\
+  \midrule
+  \textbf{Tổng} & \textbf{3.360} & \textbf{720} & \textbf{689} & \textbf{4.769} \\
+  \bottomrule
+\end{tabular*}
+\refline{Số liệu của lần chia trên máy cá nhân (\cls{results/dataset\_audit.json}).}
+\end{frame}
+
+\begin{frame}{4.1 Bộ dữ liệu — Phân chia train/validation/test}
+\begin{itemize}
+  \item Chia train, validation và test theo tỷ lệ xấp xỉ $70/15/15$ với seed 42.
+  \item Băm SHA-256 từng file: \textbf{không có ảnh trùng} giữa ba tập.
+\end{itemize}
+
+\vspace{0.4em}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+  \toprule
+  \textbf{Lần chạy} & \textbf{Train} & \textbf{Validation} & \textbf{Test} & \textbf{Tổng} \\
+  \midrule
+  Máy cá nhân: SVM, XGBoost, mục 4.5 & 3.360 & 720 & 689 & 4.769 \\
+  Bốn mô hình CNN (Colab) & 3.337 & 715 & 716 & 4.768 \\
+  \bottomrule
+\end{tabular*}
+
+\vspace{0.5em}
+\begin{itemize}
+  \item SVM, XGBoost và MobileNetV4 ở mục 4.4–4.5 dùng chung lần chia trên máy cá nhân nên so sánh trực tiếp được.
+\end{itemize}
+\refline{Hai lần chạy chia lại dữ liệu từ cùng bộ gốc nên số ảnh mỗi tập lệch nhau.}
+\end{frame}
+
+\begin{frame}{4.2 Độ đo đánh giá}
+\vspace{0.2em}
+{\small\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}l l Y@{}}
+  \toprule
+  \textbf{Độ đo} & \textbf{Công thức} & \textbf{Ý nghĩa} \\
+  \midrule
+  Accuracy & $\frac{\text{Số ảnh đúng}}{\text{Tổng số ảnh}}$ & Tỷ lệ ảnh được phân loại đúng. \\
+  Precision & $P = \frac{TP}{TP + FP}$ & Trong các ảnh được gán vào lớp, bao nhiêu ảnh đúng? \\
+  Recall & $R = \frac{TP}{TP + FN}$ & Trong các ảnh thật sự thuộc lớp, nhận đúng bao nhiêu? \\
+  F1-score & $F1 = \frac{2PR}{P + R}$ & Trung bình điều hòa của Precision và Recall. \\
+  Macro-F1 & Trung bình F1 của sáu lớp & Mỗi lớp có trọng số bằng nhau. \\
+  Độ trễ, FPS & Thời gian xử lý một ảnh trên CPU & Tiền xử lý và suy luận, không tính bước vẽ HOG, Grad-CAM. \\
+  \bottomrule
+\end{tabularx}}
+
+\vspace{0.4em}
+\textbf{Ma trận nhầm lẫn} cho biết từng lớp bị dự đoán thành lớp nào.
+
+\textbf{Chọn mô hình:} siêu tham số và checkpoint chỉ chọn trên validation; test chỉ chạy một lần ở cuối.
+\end{frame}
+
+\begin{frame}{4.2 Độ đo đánh giá — Vì sao cần đo theo thùng rác?}
+Hai mô hình cùng sai \textbf{1 trong 100 ảnh}. Accuracy như nhau nhưng hậu quả khác nhau.
+
+\vspace{0.5em}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llll@{}}
+  \toprule
+  \textbf{Mô hình} & \textbf{Nhãn thật} & \textbf{Dự đoán} & \textbf{Thùng rác} \\
+  \midrule
+  A & Nhựa & Thủy tinh & Vẫn đúng thùng tái chế \\
+  B & Nhựa & Rác hữu cơ & \textbf{Sai thùng}, làm bẩn rác hữu cơ \\
+  \bottomrule
+\end{tabular*}
+
+\vspace{0.6em}
+\begin{itemize}
+  \item \textbf{Accuracy theo thùng:} tỷ lệ ảnh được gợi ý đúng thùng tái chế hoặc hữu cơ.
+  \item \textbf{Số ảnh sai thùng:} đếm riêng hai chiều tái chế $\rightarrow$ hữu cơ và hữu cơ $\rightarrow$ tái chế.
+  \item \textbf{Recall thấp nhất:} lớp bị bỏ sót nhiều nhất quyết định trải nghiệm người dùng.
+  \item \textbf{ECE:} độ tin cậy hiển thị cho người dùng có khớp tỷ lệ đúng thật hay không.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.2 Độ đo đánh giá — Ảnh không phải rác}
+\textbf{Vấn đề:} camera tại thùng rác còn thấy bàn tay, mặt người, điện thoại, ví, tiền, pin… Mô hình 6 lớp \textbf{luôn chọn 1 trong 6 nhãn} vì xác suất softmax cộng lại bằng 1.
+
+\vspace{0.4em}
+\centering
+\begin{tikzpicture}[fbox/.append style={minimum height=0.85cm}]
+  \node[fbox] (a) {Ảnh};
+  \node[fbox, right=5mm of a] (b) {Mô hình\\6 lớp};
+  \node[fbox, right=5mm of b] (c) {Độ tin cậy\\$p_{\max} = \max_k p_k$};
+  \node[obox, right=22mm of c, yshift=7mm] (d) {Nhãn và thùng rác};
+  \node[fbox, right=22mm of c, yshift=-7mm, fill=orange!12, draw=orange!70!black] (e) {\textbf{Không xác định}};
+  \draw[arr] (a) -- (b);
+  \draw[arr] (b) -- (c);
+  \coordinate (m) at ($(c.east)+(4mm,0)$);
+  \draw[arr] (c.east) -- (m) |- (d.west);
+  \draw[arr] (m) |- (e.west);
+  \node[above, font=\small] at ($(m |- d.west)!0.5!(d.west)$) {$p_{\max} \geq \tau$};
+  \node[below, font=\small] at ($(m |- e.west)!0.5!(e.west)$) {$p_{\max} < \tau$};
+\end{tikzpicture}
+
+\vspace{0.4em}
+\raggedright
+\begin{itemize}
+  \item \textbf{Ngưỡng $\tau$} chọn trên validation sao cho vẫn giữ \textbf{95\% ảnh rác hợp lệ}.
+  \item \textbf{Tỷ lệ từ chối:} phần trăm ảnh không phải rác bị trả về “Không xác định” tại $\tau$.
+  \item \textbf{AUROC:} khả năng tách ảnh rác và ảnh không phải rác bằng $p_{\max}$, không phụ thuộc $\tau$. Bằng 1 là tách hoàn toàn, bằng 0,5 là đoán ngẫu nhiên.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.3 Kết quả SVM — Chọn tham số trên validation}
+Đánh giá trên \textbf{720 ảnh validation} với 12 cặp $(C, \gamma)$. Bảng ghi Accuracy (\%).
+
+\vspace{0.4em}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrr@{}}
+  \toprule
+  $\boldsymbol{C}$ & $\boldsymbol{\gamma}$ \textbf{=} \cls{scale} & $\boldsymbol{\gamma}$ \textbf{= 0,0005} & $\boldsymbol{\gamma}$ \textbf{= 0,002} \\
+  \midrule
+  1  & 71,8 & 72,2 & 58,6 \\
+  3  & 72,1 & \textbf{72,6} & 60,0 \\
+  10 & 72,4 & 72,6 & 60,0 \\
+  30 & 72,4 & 72,6 & 60,0 \\
+  \bottomrule
+\end{tabular*}
+
+\vspace{0.6em}
+\textbf{Phương án chọn:} SVM RBF, $C = 3$, $\gamma = 0{,}0005$.
+
+\vspace{0.2em}
+Với $\gamma = 0{,}002$ biên quyết định quá hẹp, Accuracy giảm hơn 12 điểm.
+\end{frame}
+
+\begin{frame}{4.3 Kết quả SVM — Đánh giá trên test}
+\begin{columns}[c,onlytextwidth]
+  \begin{column}{0.5\textwidth}
+    \textbf{Cấu hình:} SVM RBF, $C = 3$, $\gamma = 0{,}0005$.
+
+    \vspace{0.5em}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+      \toprule
+      \textbf{Nội dung} & \textbf{SVM} & \textbf{XGBoost} \\
+      \midrule
+      Số ảnh test & 689 & 689 \\
+      Dự đoán đúng & \textbf{527} & 460 \\
+      Accuracy & \textbf{76,5\%} & 66,8\% \\
+      Macro-F1 & \textbf{76,1\%} & 66,0\% \\
+      Độ trễ trên CPU & \textbf{31,5 ms} & 56,8 ms \\
+      Dung lượng mô hình & 23,9 MB & \textbf{10,3 MB} \\
+      \bottomrule
+    \end{tabular*}
+
+    \vspace{0.5em}
+    SVM hơn XGBoost gần 10 điểm Accuracy trên cùng bộ đặc trưng.
+  \end{column}
+  \begin{column}{0.46\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=0.74\textheight,keepaspectratio]{images/confusion_matrix_svm.png}
+  \end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{4.3 Kết quả SVM — Đóng góp của từng nhóm đặc trưng}
+\begin{columns}[c,onlytextwidth]
   \begin{column}{0.48\textwidth}
-    \begin{block}{\textbf{Hướng Phát Triển Mở Rộng}}
-      \begin{itemize}
-        \item Chuyển từ \textbf{Classification} sang \textbf{Object Detection / Segmentation} (YOLOv11 / Mask R-CNN) để xử lý rác thải chồng lấn.
-        \item Ứng dụng kỹ thuật \textbf{Unsupervised Domain Adaptation} để thu hẹp khoảng cách giữa ảnh chuẩn và ảnh chụp thực tế tại Việt Nam.
-      \end{itemize}
-    \end{block}
+    {\small\renewcommand{\arraystretch}{1.15}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+      \toprule
+      \textbf{Đặc trưng} & \textbf{Số chiều} & \textbf{Acc. (\%)} \\
+      \midrule
+      HSV & 512 & 65,2 \\
+      LBP & 26 & 45,7 \\
+      HOG & 1.764 & 65,2 \\
+      HSV + LBP & 538 & 68,8 \\
+      HSV + HOG & 2.276 & 75,3 \\
+      LBP + HOG & 1.790 & 66,9 \\
+      \textbf{HSV + LBP + HOG} & \textbf{2.302} & \textbf{76,5} \\
+      \bottomrule
+    \end{tabular*}}
+  \end{column}
+  \begin{column}{0.5\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{images/ablation.png}
   \end{column}
 \end{columns}
 
-\vspace{0.3cm}
+\vspace{0.6em}
+\begin{itemize}
+  \item Ghép màu (HSV) với hình dạng (HOG) tăng khoảng \textbf{10 điểm} so với từng nhóm riêng lẻ.
+  \item Thêm kết cấu (LBP) tăng thêm \textbf{1,2 điểm}, chủ yếu ở \cls{cardboard} và \cls{glass}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.3 Kết quả SVM — Phân tích lỗi}
 \centering
-\Large \textbf{CẢM ƠN QUÝ THẦY CÔ VÀ CÁC BẠN ĐÃ LẮNG NGHE!}\\
-\normalsize \textit{Nhóm sẵn sàng tiếp nhận câu hỏi phản biện từ Hội đồng.}
+\tile{tiles/svm_wrong_0.jpg}{plastic → glass}\hfill
+\tile{tiles/svm_wrong_1.jpg}{glass → biological}\hfill
+\tile{tiles/svm_wrong_2.jpg}{metal → plastic}\hfill
+\tile{tiles/svm_wrong_3.jpg}{plastic → metal}\hfill
+\tile{tiles/svm_wrong_4.jpg}{glass → plastic}
+
+\vspace{0.3em}
+{\scriptsize Nhãn thật $\rightarrow$ SVM dự đoán. Mỗi ô là ảnh sai có độ tin cậy cao nhất của một cặp nhầm.}
+
+\raggedright
+\begin{itemize}
+  \item \textbf{Ba cặp nhầm nhiều nhất:} \cls{plastic} $\rightarrow$ \cls{glass} \textbf{17 ảnh} (cùng trong suốt, dáng chai giống nhau); \cls{metal} $\rightarrow$ \cls{plastic} \textbf{12 ảnh} (bề mặt bóng phản chiếu màu xung quanh); \cls{glass} $\rightarrow$ \cls{biological} \textbf{11 ảnh} (chai xanh trên nền cỏ xanh).
+  \item \textbf{Nguyên nhân chính:} histogram HSV tính trên toàn ảnh nên bị màu nền chi phối khi vật thể trong suốt hoặc nền phức tạp.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả CNN — Lần chạy đầu, 15 epoch}
+\centering
+\includegraphics[width=0.74\textwidth]{images/dl_learning_curves.png}
+
+\vspace{0.4em}
+\raggedright
+\begin{itemize}
+  \item Accuracy trên test sau 15 epoch: ResNet-18 \textbf{93,6\%}, MobileNetV4 89,5\%, LightWasteCNN 76,3\%.
+  \item ResNet-18 đạt 99,1\% Accuracy trên train nhưng Macro-F1 trên validation dừng ở 94,9\%.
+  \item Mô hình đã học đủ trên train; phần cần cải thiện là \textbf{khả năng tổng quát hóa}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả CNN — Lần chạy đầu, ResNet-18 trên test}
+\begin{columns}[c,onlytextwidth]
+  \begin{column}{0.47\textwidth}
+    \textbf{Cấu hình:} ResNet-18 pretrained, 15 epoch, checkpoint epoch 13.
+
+    \vspace{0.5em}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lr@{}}
+      \toprule
+      \textbf{Nội dung} & \textbf{Kết quả} \\
+      \midrule
+      Số ảnh test & 716 \\
+      Dự đoán đúng & 670 \\
+      Accuracy & 93,6\% \\
+      Macro-F1 & 93,5\% \\
+      \bottomrule
+    \end{tabular*}
+
+    \vspace{0.5em}
+    \begin{itemize}
+      \item \cls{biological} đúng cả 120 ảnh.
+      \item Lỗi tập trung ở ba lớp \cls{glass}, \cls{metal} và \cls{plastic}.
+    \end{itemize}
+  \end{column}
+  \begin{column}{0.49\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=0.76\textheight,keepaspectratio]{images/cm_resnet18.png}
+  \end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả CNN — Sau khi tối ưu huấn luyện}
+\textbf{Thay đổi:} 30 epoch, learning rate $2 \times 10^{-4}$, label smoothing 0,05, thêm ResNet-50.
+
+\vspace{0.4em}
+{\setlength{\tabcolsep}{4pt}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrr@{}}
+  \toprule
+  \textbf{Mô hình} & \textbf{Acc. cũ} & \textbf{Acc. mới} & \textbf{Macro-F1} & \textbf{Độ trễ CPU} & \textbf{FPS} \\
+  \midrule
+  LightWasteCNN & 76,3\% & 78,9\% & 78,6\% & \textbf{9,3 ms} & \textbf{107,7} \\
+  MobileNetV4 Conv Small & 89,5\% & 92,9\% & 92,8\% & 17,7 ms & 56,5 \\
+  ResNet-18 & 93,6\% & 94,3\% & 94,3\% & 60,7 ms & 16,5 \\
+  \textbf{ResNet-50} & — & \textbf{95,3\%} & \textbf{95,2\%} & 130,4 ms & 7,7 \\
+  \bottomrule
+\end{tabular*}}
+
+\vspace{0.5em}
+\begin{itemize}
+  \item Cả ba mô hình cũ đều tăng; \textbf{MobileNetV4 tăng nhiều nhất}, 3,4 điểm.
+  \item \textbf{ResNet-50 chính xác nhất} nhưng chậm gấp đôi ResNet-18 trên CPU.
+\end{itemize}
+\refline{Đo trên cùng 716 ảnh test. Checkpoint được chọn ở epoch 27, 29, 25 và 16 theo thứ tự trong bảng.}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả CNN — TTA và ensemble}
+\textbf{TTA lật ngang:} dự đoán trên ảnh gốc và ảnh lật ngang, rồi lấy trung bình xác suất.
+
+\vspace{0.2em}
+\textbf{Ensemble:} lấy trung bình xác suất của ResNet-50 và MobileNetV4, đều dùng TTA.
+
+\vspace{0.5em}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrr@{}}
+  \toprule
+  \textbf{Cấu hình} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Độ trễ CPU} & \textbf{FPS} \\
+  \midrule
+  MobileNetV4 Conv Small & 92,9\% & 92,8\% & 17,7 ms & 56,5 \\
+  MobileNetV4 Conv Small + TTA & 93,6\% & 93,6\% & 33,9 ms & 29,5 \\
+  ResNet-50 & 95,3\% & 95,2\% & 130,4 ms & 7,7 \\
+  \textbf{ResNet-50 + TTA} & \textbf{95,7\%} & \textbf{95,7\%} & 256,1 ms & 3,9 \\
+  Ensemble ResNet-50 + MobileNetV4 & 95,4\% & 95,4\% & 290,1 ms & 3,4 \\
+  \bottomrule
+\end{tabular*}
+
+\vspace{0.5em}
+\begin{itemize}
+  \item TTA tăng 0,4 đến 0,7 điểm Accuracy, đổi lại thời gian suy luận gấp đôi.
+  \item Ensemble không vượt ResNet-50 + TTA nên nhóm không chọn.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả CNN — MobileNetV4 theo từng lớp}
+Mô hình dùng cho demo, đánh giá trên cùng \textbf{689 ảnh test} với SVM.
+
+\vspace{0.3em}
+\begin{columns}[c,onlytextwidth]
+  \begin{column}{0.6\textwidth}
+    {\footnotesize\setlength{\tabcolsep}{2.5pt}\renewcommand{\arraystretch}{1.12}
+    \begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+      \toprule
+      \textbf{Lớp} & \textbf{Precision} & \textbf{Recall} & \textbf{F1} & \textbf{Đúng / Tổng} \\
+      \midrule
+      \cls{cardboard}  & \textbf{98,3\%} & 94,2\% & 96,2\% & 113 / 120 \\
+      \cls{glass}      & 91,2\% & \textbf{85,8\%} & 88,4\% & 103 / 120 \\
+      \cls{metal}      & 91,1\% & 92,1\% & 91,6\% & 82 / 89 \\
+      \cls{paper}      & 94,1\% & 93,3\% & 93,7\% & 112 / 120 \\
+      \cls{plastic}    & \textbf{84,5\%} & 90,8\% & 87,6\% & 109 / 120 \\
+      \cls{biological} & 95,9\% & \textbf{98,3\%} & \textbf{97,1\%} & 118 / 120 \\
+      \midrule
+      \textbf{Trung bình} & \textbf{92,5\%} & \textbf{92,4\%} & \textbf{92,4\%} & \textbf{637 / 689} \\
+      \bottomrule
+    \end{tabular*}}
+
+    \vspace{0.4em}
+    {\small
+    \begin{itemize}
+      \item F1 cao nhất ở \cls{biological} (97,1\%), thấp nhất ở \cls{plastic} (87,6\%).
+      \item \cls{glass} có Recall thấp nhất: bỏ sót 17/120 ảnh, 10 ảnh bị đoán là \cls{plastic}.
+    \end{itemize}}
+  \end{column}
+  \begin{column}{0.38\textwidth}
+    \centering
+    \includegraphics[width=\linewidth,height=0.7\textheight,keepaspectratio]{images/cm_mobilenetv4.png}
+  \end{column}
+\end{columns}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả CNN — Grad-CAM trên ảnh dự đoán đúng}
+\centering
+{\setlength{\tabcolsep}{1.5pt}\renewcommand{\arraystretch}{1}
+\begin{tabular}{@{}cccccc@{}}
+  \footnotesize\textbf{cardboard} & \footnotesize\textbf{glass} & \footnotesize\textbf{metal} &
+  \footnotesize\textbf{paper} & \footnotesize\textbf{plastic} & \footnotesize\textbf{biological} \\[1pt]
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_cardboard_rgb.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_glass_rgb.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_metal_rgb.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_paper_rgb.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_plastic_rgb.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_biological_rgb.jpg} \\
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_cardboard_cam.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_glass_cam.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_metal_cam.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_paper_cam.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_plastic_cam.jpg} &
+  \includegraphics[width=0.145\textwidth]{images/tiles/cam_ok_biological_cam.jpg} \\
+\end{tabular}}
+
+\vspace{0.3em}
+{\scriptsize Hàng trên: ảnh test. Hàng dưới: Grad-CAM của MobileNetV4 (đỏ: vùng đóng góp nhiều vào lớp dự đoán).}
+
+\raggedright
+\begin{itemize}
+  \item Vùng nóng nằm trên \textbf{vật thể}: cổ lọ thủy tinh, thân hộp kim loại, mặt tờ giấy, mặt bánh mì mốc.
+  \item Với \cls{plastic}, mô hình dựa nhiều vào \textbf{nhãn dán} trên chai, không chỉ vào chất liệu.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.4 Kết quả CNN — Phân tích lỗi bằng Grad-CAM}
+\centering
+{\setlength{\tabcolsep}{2pt}\renewcommand{\arraystretch}{1}
+\begin{tabular}{@{}ccccc@{}}
+  \multicolumn{5}{@{}l}{\scriptsize Hàng trên: ảnh test bị đoán sai. Hàng dưới: Grad-CAM theo lớp mô hình đã dự đoán.} \\[1pt]
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_0_rgb.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_1_rgb.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_2_rgb.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_3_rgb.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_4_rgb.jpg} \\
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_0_cam.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_1_cam.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_2_cam.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_3_cam.jpg} &
+  \includegraphics[width=0.138\textwidth]{images/tiles/cam_wrong_4_cam.jpg} \\[1pt]
+  \footnotesize\textbf{plastic → glass} & \footnotesize\textbf{glass → plastic} & \footnotesize\textbf{plastic → paper} &
+  \footnotesize\textbf{glass → metal} & \footnotesize\textbf{glass → biological} \\
+  \scriptsize tin cậy 99\% & \scriptsize tin cậy 95\% & \scriptsize tin cậy 94\% & \scriptsize tin cậy 92\% & \scriptsize tin cậy 91\% \\
+\end{tabular}}
+
+\raggedright
+\begin{itemize}
+  \item \textbf{Sai dù tin cậy trên 90\%:} chai nhựa trong suốt giống thủy tinh; chữ in kín thân chai khiến nhựa bị đoán là giấy; nắp kim loại kéo lọ thủy tinh sang \cls{metal}.
+  \item Toàn test có \textbf{52 ảnh sai}, nhưng \textbf{45 ảnh vẫn đúng thùng tái chế}.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{4.5 Đánh giá thực tế — Theo thùng rác và độ tin cậy}
+\vspace{0.3em}
+{\renewcommand{\arraystretch}{1.08}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr@{}}
+  \toprule
+  \textbf{Độ đo} & \textbf{SVM} & \textbf{MobileNetV4} \\
+  \midrule
+  Accuracy 6 lớp & 76,9\% & \textbf{92,5\%} \\
+  Accuracy theo thùng & 93,6\% & \textbf{99,0\%} \\
+  Tái chế $\rightarrow$ hữu cơ / hữu cơ $\rightarrow$ tái chế & 26 / 18 ảnh & \textbf{5 / 2 ảnh} \\
+  Nhầm trong cùng thùng tái chế & 115 ảnh & \textbf{45 ảnh} \\
+  Recall thấp nhất & 65,0\% (nhựa) & \textbf{85,8\%} (thủy tinh) \\
+  ECE & \textbf{2,8\%} & 4,7\% \\
+  \bottomrule
+\end{tabular*}}
+
+\vspace{0.4em}
+\begin{itemize}
+  \item MobileNetV4 sai 52 ảnh nhưng \textbf{45 ảnh vẫn đúng thùng}; chỉ 7/689 ảnh bị gợi ý sai thùng.
+  \item SVM có ECE thấp nhưng độ tin cậy thấp đều, khó dùng để từ chối ảnh lạ.
+\end{itemize}
+\refline{Cả hai đo trên cùng 689 ảnh test. MobileNetV4 train lại trên máy cá nhân theo cấu hình Colab 23/11. Accuracy SVM tính theo xác suất cao nhất nên là 76,9\% thay vì 76,5\%.}
+\end{frame}
+
+\begin{frame}{4.5 Đánh giá thực tế — Bộ ảnh không phải rác}
+\vspace{0.2em}
+{\footnotesize\renewcommand{\arraystretch}{1.05}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrr@{}}
+  \toprule
+  \textbf{Nhóm ảnh} & \textbf{Nguồn} & \textbf{Số ảnh} & \textbf{AUROC SVM} & \textbf{AUROC CNN} \\
+  \midrule
+  \multicolumn{5}{@{}l}{\textit{Người và đồ cá nhân trước camera}} \\
+  Bàn tay & 11k Hands & 100 & 0,69 & \textbf{0,93} \\
+  Người đưa tay trước camera & HaGRID & 100 & 0,76 & \textbf{0,84} \\
+  Mặt người & LFW & 150 & 0,77 & \textbf{0,90} \\
+  Điện thoại & ImageNet & 100 & 0,80 & \textbf{0,90} \\
+  Ví & ImageNet & 100 & 0,77 & \textbf{0,88} \\
+  Tiền polymer & Ảnh tay cầm tiền & 13 & 0,60 & \textbf{0,85} \\
+  \midrule
+  \multicolumn{5}{@{}l}{\textit{Rác ngoài 6 lớp (4 lớp bị loại của bộ Kaggle) và khác}} \\
+  Pin / Quần áo & Kaggle & 100 + 100 & 0,70 / 0,82 & \textbf{0,85 / 0,86} \\
+  Giày / Rác còn lại & Kaggle & 100 + 100 & 0,75 / 0,64 & \textbf{0,89 / 0,84} \\
+  Khung hình trống & Tổng hợp & 100 & \textbf{0,91} & 0,59 \\
+  \bottomrule
+\end{tabular*}}
+
+\vspace{0.3em}
+\begin{itemize}
+  \item CNN tách ảnh lạ tốt hơn SVM ở 10/11 nhóm, trừ khung hình trống.
+\end{itemize}
+\refline{Luật BVMT 2020 chia rác sinh hoạt thành 3 nhóm: tái chế, thực phẩm, còn lại; hệ thống chỉ phủ hai nhóm đầu.}
+\end{frame}
+
+\begin{frame}{4.5 Đánh giá thực tế — Tỷ lệ ảnh không phải rác bị từ chối}
+\centering
+\includegraphics[width=\textwidth]{images/ood_rejection.png}
+
+\raggedright
+\begin{itemize}
+  \item MobileNetV4 từ chối \textbf{13–54\%}; SVM dưới 30\% ở 10/11 nhóm, bàn tay chỉ 1\%.
+  \item Ca khó nhất: \textbf{người đưa tay trước camera} chỉ bị từ chối 23\%, còn lại bị gợi ý vào thùng tái chế.
+\end{itemize}
+\refline{Với $\tau = 0{,}54$, MobileNetV4 vẫn giữ 93,5\% ảnh rác hợp lệ và đạt Accuracy 95,3\% trên phần được nhận.}
+\end{frame}
+
+\begin{frame}{4.5 Đánh giá thực tế — Ví dụ ảnh không phải rác}
+\centering
+\includegraphics[width=\textwidth]{images/ood_examples.png}
+
+\raggedright
+\begin{itemize}
+  \item Vượt ngưỡng và bị gợi ý vào \textbf{thùng hữu cơ}: 24\% ảnh mặt người, 19\% ảnh bàn tay với MobileNetV4; SVM là 49\% và 0\%.
+  \item Ngưỡng độ tin cậy giúp giảm nhưng \textbf{chưa đủ} để loại hết ảnh không phải rác.
+\end{itemize}
+\refline{Lấy ảnh đầu tiên của mỗi nhóm, không chọn lọc. Xanh: bị từ chối; đỏ: vẫn gán nhãn rác.}
+\end{frame}
+
+% ==============================================================================
+% PHẦN 5
+% ==============================================================================
+\section{Nhận xét và kết luận}
+
+\begin{frame}{So sánh kết quả sáu mô hình trên test}
+\vspace{0.2em}
+{\small\setlength{\tabcolsep}{1pt}\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+  \toprule
+  \textbf{Mô hình} & \textbf{Đúng / Tổng} & \textbf{Accuracy} & \textbf{Macro-F1} & \textbf{Độ trễ CPU} & \textbf{FPS} & \textbf{Dung lượng} \\
+  \midrule
+  XGBoost & 460 / 689 & 66,8\% & 66,0\% & 56,8 ms & 17,6 & 10,3 MB \\
+  SVM RBF & 527 / 689 & 76,5\% & 76,1\% & 31,5 ms & 31,7 & 23,9 MB \\
+  LightWasteCNN & 565 / 716 & 78,9\% & 78,6\% & \textbf{9,3 ms} & \textbf{107,7} & \textbf{4,9 MiB} \\
+  MobileNetV4 Conv Small & 665 / 716 & 92,9\% & 92,8\% & 17,7 ms & 56,5 & 9,7 MiB \\
+  ResNet-18 & 675 / 716 & 94,3\% & 94,3\% & 60,7 ms & 16,5 & 42,7 MiB \\
+  \textbf{ResNet-50} & \textbf{682 / 716} & \textbf{95,3\%} & \textbf{95,2\%} & 130,4 ms & 7,7 & 90,0 MiB \\
+  \bottomrule
+\end{tabular*}}
+
+\vspace{0.4em}
+\begin{itemize}
+  \item \textbf{ResNet-50 chính xác nhất}, hơn SVM gần 19 điểm Accuracy; thêm TTA đạt 95,7\%.
+  \item \textbf{MobileNetV4} đạt 92,9\% ở 56,5 FPS, phù hợp demo thời gian thực.
+  \item LightWasteCNN train từ đầu hơn SVM 2,4 điểm và nhanh hơn khoảng 3,4 lần trên CPU.
+\end{itemize}
+\refline{SVM và XGBoost đo trên 689 ảnh test; bốn mô hình CNN đo trên 716 ảnh test của lần chia trên Colab.}
+\end{frame}
+
+\begin{frame}{Kết luận}
+\begin{block}{Kết quả đạt được}
+  \begin{itemize}
+    \item Đối sánh hai hướng tiếp cận với sáu mô hình trên cùng giao diện \cls{BasePredictor}.
+    \item \textbf{ResNet-50} đạt Accuracy \textbf{95,3\%}; \textbf{MobileNetV4} cân bằng nhất cho demo: \textbf{92,9\%} ở \textbf{56,5 FPS}.
+    \item MobileNetV4 chỉ gợi ý sai thùng 7/689 ảnh; demo trả về “Không xác định” khi độ tin cậy dưới ngưỡng.
+  \end{itemize}
+\end{block}
+
+\vspace{0.2em}
+\begin{block}{Hạn chế còn tồn tại}
+  \begin{itemize}
+    \item Ngưỡng độ tin cậy chỉ từ chối 13–54\% ảnh không phải rác (tay trước camera: 23\%); cần thêm lớp “không phải rác”.
+    \item Chưa đủ ảnh tự chụp tại Việt Nam để đánh giá mức suy giảm khi đổi miền dữ liệu.
+    \item Mới phân loại một vật thể trong mỗi ảnh; chưa xử lý nhiều vật thể chồng lấn.
+  \end{itemize}
+\end{block}
 \end{frame}
 
 \end{document}
-
