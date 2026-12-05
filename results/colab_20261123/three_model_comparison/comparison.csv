@@ -1,0 +1,5 @@
+model,n_test,accuracy_pct,macro_f1_pct,mean_latency_ms,median_latency_ms,p95_latency_ms,fps,checkpoint_mib,device,epochs
+light_cnn,716,78.911,78.649,9.281,9.009,11.446,107.743,4.893,cpu,27
+resnet18,716,94.274,94.252,60.653,56.382,81.724,16.487,42.724,cpu,25
+resnet50,716,95.251,95.241,130.366,121.092,172.535,7.671,90.031,cpu,16
+mobilenetv4_conv_small,716,92.877,92.837,17.699,16.132,24.655,56.501,9.736,cpu,29
